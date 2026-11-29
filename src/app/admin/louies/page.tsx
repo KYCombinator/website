@@ -11,6 +11,7 @@ export default async function LouiesAdmin() {
   const records = galleryConfigured() ? await listLouiesNominations() : [];
   return <><PageHero eyebrow="KYX Admin" title="Louies 2026 nominations." />
     <Container className="py-10"><a className="underline" href="/admin">Back to dashboard</a>
+      <nav className="my-4 flex flex-wrap gap-4" aria-label="Louies voting"><a className="underline" href="/admin/louies/ballot-preview">Preview ballot</a><a className="underline" href="/admin/louies/results">Voting results</a></nav>
       <p className="my-6">{records.length} submissions</p>
       {!galleryConfigured() && <p>Nomination storage is not configured in this environment.</p>}
       {records.map(r => <article key={r.id} className="border-t border-[#cec7b8] py-6">

@@ -15,7 +15,7 @@ function load(file) {
   cache.set(filename, module.exports);
   return module.exports;
 }
-const { parseBallot, tallyBallots, votingOpen, ballotCategories } = load('src/data/louiesBallot2026.ts');
+const { parseBallot, tallyBallots, votingOpen, ballotCategories, makeBallotDraft } = load('src/data/louiesBallot2026.ts');
 if (!ballotCategories.length) assert.equal(votingOpen, false, 'An empty ballot cannot accept votes');
 for (const c of ballotCategories) assert.equal(new Set(c.candidates.map(n => n.id)).size, c.candidates.length, 'Candidate IDs must be unique within an award');
 const categories = [
@@ -30,6 +30,16 @@ for (const bad of [null, {}, [], [null], [a, a], [a, b], [{ ...a, candidateId: '
 }
 const tallies = tallyBallots([[a], [b], [a], [{ awardId: 'patron', candidateId: 'd' }]], categories);
 assert.deepEqual(tallies.map(c => c.candidates.map(n => [n.id, n.votes])), [[['a', 2], ['b', 1]], [['d', 1], ['c', 0]]]);
+const draft = makeBallotDraft([{ name: 'Submitted name', nominations: [
+  { awardId: 'patron-saint', nominee: 'Example Patron' },
+  { awardId: 'patron-saint', nominee: 'Example patron' },
+  { awardId: 'highest-velocity', nominee: 'Example founder', organization: 'Example Company' },
+  { awardId: 'favorite-founder', nominee: 'Me' },
+]}]);
+assert.equal(draft.categories.length, 3, 'Single-nominee awards are included in review');
+assert.equal(draft.categories.find(c => c.id === 'patron-saint').candidates.length, 1);
+assert.equal(draft.categories.find(c => c.id === 'highest-velocity').candidates[0].name, 'Example Company');
+assert.equal(draft.needsReview, 1);
 const React = require('react');
 const render = require('react-dom/server').renderToStaticMarkup;
 const Form = load('src/app/events/louies/2026/vote/BallotForm.tsx').default;

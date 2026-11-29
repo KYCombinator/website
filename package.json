@@ -7,7 +7,7 @@
     "dev": "next dev",
     "lint": "next lint",
     "start": "next start",
-    "test:louies": "node scripts/test-louies.cjs && node scripts/test-louies-draft.cjs"
+    "test:louies": "node scripts/test-louies.cjs && node scripts/test-louies-draft.cjs && node scripts/test-louies-voting.cjs"
   },
   "dependencies": {
     "@aws-sdk/client-dynamodb": "^3.1096.0",

@@ -76,8 +76,19 @@ export function makeBallotDraft(records: readonly NominationDraft[]) {
     const self = /^(me|myself)$/i.test(nominee);
     if (self) needsReview++;
     const display = self ? record.name.trim() + " (name to confirm)" : nominee;
-    const label = award.section === "company" && org ? org : display;
-    let key = candidateKey(label);
+    let label = award.section === "company" && org ? org : display;
+    // Resolve common trade names and spelling variants without changing the submissions.
+    const labelKey = candidateKey(label);
+    if (award.section === "company") {
+      if (["kyndly-technologies", "kyndly-benefits"].includes(labelKey)) label = "Kyndly";
+      if (labelKey === "dg" && /^(nate|nate royal)$/i.test(nominee)) label = "DueGooder";
+    } else if (!self) {
+      if (org?.toLowerCase() === "moneybot" && ["sai-koli", "venkat-sai-kolli"].includes(labelKey)) label = "Venkat Sai Kolli";
+      if (labelKey === "logan" && org?.toLowerCase() === "forecastr") label = "Logan Burchett";
+      if (labelKey === "maya-jammer") label = "Maya Jamner";
+      if (labelKey === "ben-reno-webber") label = "Ben Reno-Weber";
+    }
+    const key = candidateKey(label);
     if (key) {
       let candidates = byAward.get(award.id);
       if (!candidates) { candidates = new Map(); byAward.set(award.id, candidates); }

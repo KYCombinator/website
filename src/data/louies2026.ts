@@ -2,7 +2,7 @@
 // Rachel explicitly approved publication and public nominations on November 4, 2026.
 export const nominationsOpen = true;
 export const awardSections2026 = [
-  { id: "people", name: "People awards", description: "For the founders, teammates, investors, and community builders moving Kentucky forward. Early Adopter also welcomes organizations." },
+  { id: "people", name: "People awards", description: "For the founders, teammates, investors, and community builders moving Kentucky forward. Early Adopter and Patron Saint of Startups also welcome organizations." },
   { id: "company", name: "Company awards", description: "For Kentucky startups and teams: what they’ve built, shipped, and achieved." },
   { id: "unserious", name: "Totally unserious awards", description: "The personalities, the swag, the bromances, and the bits. Have fun with these." },
 ] as const;
@@ -49,6 +49,12 @@ export const awards2026: LouieAward[] = [
     section: "people",
     "name": "Founder Therapist Award",
     "description": "For the ecosystem hero who has heard every meltdown, panic spiral, and existential startup crisis in Kentucky. They provide therapy disguised as \"founder office hours.\""
+  },
+  {
+    id: "patron-saint",
+    section: "people",
+    name: "Patron Saint of Startups",
+    description: "For the people and organizations that give Kentucky’s startup community room to grow. They lend space, write sponsorship checks, make time to mentor founders, or put their name behind something before it’s a sure bet."
   },
   {
     "id": "warm-intro",

@@ -32,6 +32,25 @@ async function adminRecords() {
     assert.equal(anonymous.status, 401);
     const member = await fetch(`${base}/api/admin/louies`, { headers: { Cookie: `kyx_session=${token('member')}` } });
     assert.equal(member.status, 401);
+    const ballotPage = await fetch(`${base}/events/louies/2026/vote`);
+    assert.equal(ballotPage.status, 200, 'Public ballot landing page loads');
+    const ballotHtml = await ballotPage.text();
+    if (ballotHtml.includes('Voting is closed.')) {
+      const closedVote = await fetch(`${base}/api/louies/vote`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
+      });
+      assert.equal(closedVote.status, 403, 'Closed voting rejects submissions');
+    }
+    for (const suffix of ['ballot-preview', 'results']) {
+      const url = `${base}/admin/louies/${suffix}`;
+      assert.equal((await fetch(url, { redirect: 'manual' })).status, 307, 'Anonymous access is rejected');
+      assert.equal((await fetch(url, { redirect: 'manual', headers: { Cookie: `kyx_session=${token('member')}` } })).status, 307, 'Member access is rejected');
+      const adminView = await fetch(url, { headers: adminHeaders, cache: 'no-store' });
+      assert.equal(adminView.status, 200, 'Admin voting view loads');
+      const rendered = await adminView.text();
+      assert(rendered.includes(suffix === 'results' ? 'Louies voting results.' : 'No votes are recorded.'));
+      if (suffix === 'results') assert(!rendered.includes('Voting totals are temporarily unavailable.'), 'Results storage can be queried');
+    }
     const privatePage = await fetch(`${base}/admin/louies`, { redirect: 'manual' });
     assert.equal(privatePage.status, 307);
     // Confirm authenticated retrieval and cleanup work before creating test data.

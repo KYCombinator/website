@@ -1,4 +1,4 @@
-import { randomUUID, randomInt, createHash } from "crypto";
+import { randomUUID, randomInt, createHash, createHmac } from "crypto";
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import {
   DynamoDBDocumentClient,
@@ -980,4 +980,45 @@ export async function listLouiesNominations(): Promise<LouiesNominationRecord[]>
 
 export async function deleteLouiesNomination(id: string): Promise<void> {
   await doc().send(new DeleteCommand({ TableName: TABLE, Key: { pk: "LOUIES#2026", sk: id } }));
+}
+
+const LOUIES_VOTE_PK = "LOUIES#2026#BALLOT";
+type LouiesChoices = import("../data/louiesBallot2026").BallotChoice[];
+
+export async function createLouiesBallot(email: string, choices: LouiesChoices): Promise<boolean> {
+  const key = process.env.ADMIN_JWT_SECRET;
+  if (!key) throw new Error("Voting is not configured.");
+  // Purpose separation: this hash is not reusable as a session credential.
+  const voter = createHmac("sha256", key).update("louies-2026-ballot:" + email.trim().toLowerCase()).digest("hex");
+  try {
+    await doc().send(new PutCommand({
+      TableName: TABLE,
+      Item: { pk: LOUIES_VOTE_PK, sk: voter, choices, createdAt: new Date().toISOString() },
+      ConditionExpression: "attribute_not_exists(pk) AND attribute_not_exists(sk)",
+    }));
+    return true;
+  } catch (error) {
+    if (error instanceof Error && error.name === "ConditionalCheckFailedException") return false;
+    throw error;
+  }
+}
+
+export async function listLouiesBallots(): Promise<LouiesChoices[]> {
+  const ballots: LouiesChoices[] = [];
+  let cursor: Record<string, any> | undefined;
+  do {
+    const result = await doc().send(new QueryCommand({
+      TableName: TABLE,
+      KeyConditionExpression: "pk = :pk",
+      ExpressionAttributeValues: { ":pk": LOUIES_VOTE_PK },
+      ProjectionExpression: "choices",
+      ExclusiveStartKey: cursor,
+      ConsistentRead: true,
+    }));
+    for (const item of result.Items || []) {
+      if (Array.isArray(item.choices)) ballots.push(item.choices as LouiesChoices);
+    }
+    cursor = result.LastEvaluatedKey;
+  } while (cursor);
+  return ballots;
 }

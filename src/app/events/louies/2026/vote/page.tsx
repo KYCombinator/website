@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { cookies } from "next/headers";
-import { Container, PageHero } from "@/app/components/fm";
+import { Container } from "@/app/components/fm";
 import { ballotCategories, votingOpen, votingPath } from "@/data/louiesBallot2026";
 import { SESSION_COOKIE, verifySession } from "@/lib/adminAuth";
 import BallotForm from "./BallotForm";
+import BallotHero from "./BallotHero";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -15,8 +16,8 @@ export const metadata: Metadata = {
 export default function LouiesVote() {
   const session = verifySession(cookies().get(SESSION_COOKIE)?.value);
   return <>
-    <PageHero eyebrow="Kentucky Startup Awards · Voting" title="Vote for the Louies." />
-    <Container className="mx-auto max-w-[680px] py-10">
+    <BallotHero />
+    <Container className="mx-auto max-w-[740px] py-10">
       {!votingOpen ? <p>Voting is closed.</p> : !session ? (
         <div className="space-y-5">
           <p>Sign in with an email code to vote. No password needed.</p>

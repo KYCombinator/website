@@ -72,7 +72,7 @@ export const awards2026: LouieAward[] = [
     "id": "highest-velocity",
     section: "company",
     "name": "Highest Velocity Startup",
-    "description": "For the team moving at Mach 10 — shipping fast, iterating faster, breaking things responsibly, and permanently living in \"just one more sprint\" mode."
+    "description": "For Kentucky’s fastest-growing startup in 2026. That might mean revenue took off, customers came in fast, or a product release drove a surge in adoption. It’s about how fast the business grew, not just how fast the team shipped."
   },
   {
     "id": "mvp",

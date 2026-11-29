@@ -74,8 +74,10 @@ export function makeBallotDraft(records: readonly NominationDraft[]) {
     const org = n.organization?.trim().replace(/\s+/g, " ");
     if (!nominee) continue;
     const self = /^(me|myself)$/i.test(nominee);
-    if (self) needsReview++;
-    const display = self ? record.name.trim() + " (name to confirm)" : nominee;
+    // Organizer confirmed the display name on the Favorite Founder self-entry.
+    const confirmedSelf = self && award.id === "favorite-founder" && /^dan$/i.test(record.name.trim()) ? "Dan Ross-Li" : null;
+    if (self && !confirmedSelf) needsReview++;
+    const display = confirmedSelf ?? (self ? record.name.trim() + " (name to confirm)" : nominee);
     let label = award.section === "company" && org ? org : display;
     // Resolve common trade names and spelling variants without changing the submissions.
     const labelKey = candidateKey(label);

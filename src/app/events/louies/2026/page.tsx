@@ -13,7 +13,7 @@ export default function Louies2026() {
     <PageHero eyebrow="Kentucky Startup Awards · Nominations" title="The LOUIES 2026."
       intro="Who's doing the most for Kentucky? Nominate the people and teams moving our startup community forward." />
     <Container className="py-12 max-w-[820px]">
-      {votingOpen && <p className="mb-6"><a className="underline" href={votingPath}>Vote for the Louies</a></p>}
+      {votingOpen && <p className="mb-6"><a className="underline" href={votingPath}>Who’s taking home a Louie?</a></p>}
       {nominationsOpen ? <NominationForm /> : <p>Nominations for The Louies 2026 are not open yet. Check back soon.</p>}
     </Container>
   </>;

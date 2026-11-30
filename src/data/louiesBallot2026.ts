@@ -49,6 +49,8 @@ const finalists: Partial<Record<string, readonly BallotCandidate[]>> = {
     { id: "sara-blackmer", name: "Sara Blackmer" },
     { id: "steve-huey", name: "Steve Huey" },
     { id: "weyland-ventures", name: "Lee Weyland" },
+    { id: "garrett-french", name: "Garrett French" },
+    { id: "community-foundation-of-louisville", name: "Community Foundation of Louisville" },
   ],
   "warm-intro": [
     { id: "andy-steen", name: "Andy Steen" },

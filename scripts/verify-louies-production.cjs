@@ -41,6 +41,17 @@ async function adminRecords() {
       });
       assert.equal(closedVote.status, 403, 'Closed voting rejects submissions');
     }
+    else {
+      assert(ballotHtml.includes('Submit ballot') && ballotHtml.includes('name="name"') && ballotHtml.includes('name="email"'), 'Public ballot renders required voter fields without sign-in');
+      assert(!ballotHtml.includes('Sign in to vote'), 'No public sign-in gate');
+    }
+    const exportUrl = `${base}/api/admin/louies/ballots`;
+    assert.equal((await fetch(exportUrl)).status, 401, 'Anonymous CSV access is rejected');
+    assert.equal((await fetch(exportUrl, { headers: { Cookie: `kyx_session=${token('member')}` } })).status, 401, 'Member CSV access is rejected');
+    const adminExport = await fetch(exportUrl, { headers: adminHeaders, cache: 'no-store' });
+    assert.equal(adminExport.status, 200, 'Admin CSV exports successfully');
+    assert.equal(adminExport.headers.get('cache-control'), 'private, no-store');
+    assert((await adminExport.text()).startsWith('"Submitted at (UTC)","Name","Email","Duplicate email"'), 'CSV includes manual review columns');
     for (const suffix of ['ballot-preview', 'results']) {
       const url = `${base}/admin/louies/${suffix}`;
       assert.equal((await fetch(url, { redirect: 'manual' })).status, 307, 'Anonymous access is rejected');

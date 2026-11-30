@@ -45,10 +45,10 @@ const finalists: Partial<Record<string, readonly BallotCandidate[]>> = {
     { id: "steve-huey", name: "Steve Huey" },
   ],
   "patron-saint": [
-    { id: "jpmorgan-s-louisville-startup-banking-team", name: "JPMorgan’s Louisville startup banking team" },
+    { id: "jpmorgan-s-louisville-startup-banking-team", name: "JPMorganChase Team" },
     { id: "sara-blackmer", name: "Sara Blackmer" },
     { id: "steve-huey", name: "Steve Huey" },
-    { id: "weyland-ventures", name: "Weyland Ventures" },
+    { id: "weyland-ventures", name: "Lee Weyland" },
   ],
   "warm-intro": [
     { id: "andy-steen", name: "Andy Steen" },

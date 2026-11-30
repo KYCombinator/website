@@ -1,4 +1,4 @@
-import { randomUUID, randomInt, createHash, createHmac } from "crypto";
+import { randomUUID, randomInt, createHash } from "crypto";
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import {
   DynamoDBDocumentClient,
@@ -985,40 +985,45 @@ export async function deleteLouiesNomination(id: string): Promise<void> {
 const LOUIES_VOTE_PK = "LOUIES#2026#BALLOT";
 type LouiesChoices = import("../data/louiesBallot2026").BallotChoice[];
 
-export async function createLouiesBallot(email: string, choices: LouiesChoices): Promise<boolean> {
-  const key = process.env.ADMIN_JWT_SECRET;
-  if (!key) throw new Error("Voting is not configured.");
-  // Purpose separation: this hash is not reusable as a session credential.
-  const voter = createHmac("sha256", key).update("louies-2026-ballot:" + email.trim().toLowerCase()).digest("hex");
-  try {
-    await doc().send(new PutCommand({
-      TableName: TABLE,
-      Item: { pk: LOUIES_VOTE_PK, sk: voter, choices, createdAt: new Date().toISOString() },
-      ConditionExpression: "attribute_not_exists(pk) AND attribute_not_exists(sk)",
-    }));
-    return true;
-  } catch (error) {
-    if (error instanceof Error && error.name === "ConditionalCheckFailedException") return false;
-    throw error;
-  }
+type LouiesVoter = import("./louiesVoters").LouiesVoter;
+export type LouiesBallotRecord = {
+  choices: LouiesChoices;
+  createdAt: string;
+  name?: string;
+  email?: string;
+};
+
+export async function createLouiesBallot(voter: LouiesVoter, choices: LouiesChoices): Promise<void> {
+  // Keep each submission for organizer review. Existing hash-keyed ballots remain intact.
+  await doc().send(new PutCommand({
+    TableName: TABLE,
+    Item: { pk: LOUIES_VOTE_PK, sk: randomUUID(), name: voter.name, email: voter.email, choices, createdAt: new Date().toISOString() },
+    ConditionExpression: "attribute_not_exists(pk) AND attribute_not_exists(sk)",
+  }));
 }
 
-export async function listLouiesBallots(): Promise<LouiesChoices[]> {
-  const ballots: LouiesChoices[] = [];
+export async function listLouiesBallots(): Promise<LouiesBallotRecord[]> {
+  const ballots: LouiesBallotRecord[] = [];
   let cursor: Record<string, any> | undefined;
   do {
     const result = await doc().send(new QueryCommand({
       TableName: TABLE,
       KeyConditionExpression: "pk = :pk",
       ExpressionAttributeValues: { ":pk": LOUIES_VOTE_PK },
-      ProjectionExpression: "choices",
+      ProjectionExpression: "choices, createdAt, #voterName, email",
+      ExpressionAttributeNames: { "#voterName": "name" },
       ExclusiveStartKey: cursor,
       ConsistentRead: true,
     }));
     for (const item of result.Items || []) {
-      if (Array.isArray(item.choices)) ballots.push(item.choices as LouiesChoices);
+      if (Array.isArray(item.choices)) ballots.push({
+        choices: item.choices as LouiesChoices,
+        createdAt: typeof item.createdAt === "string" ? item.createdAt : "",
+        name: typeof item.name === "string" ? item.name : undefined,
+        email: typeof item.email === "string" ? item.email : undefined,
+      });
     }
     cursor = result.LastEvaluatedKey;
   } while (cursor);
-  return ballots;
+  return ballots.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }

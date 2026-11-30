@@ -5,8 +5,132 @@ export type BallotCategory = { id: string; name: string; candidates: readonly Ba
 
 // Populate only with organizer-approved finalists, using existing award IDs.
 // Keep candidate IDs stable after votes start. A missing award is not on the ballot.
-const finalists: Partial<Record<string, readonly BallotCandidate[]>> = {};
-const votingApproved = false;
+const finalists: Partial<Record<string, readonly BallotCandidate[]>> = {
+  "favorite-founder": [
+    { id: "akhil-suresh-nair", name: "Akhil Suresh Nair" },
+    { id: "austin-lopesilvero", name: "Austin Lopesilvero" },
+    { id: "buddy-bockweg", name: "Buddy Bockweg" },
+    { id: "corey-wood", name: "Corey Wood" },
+    { id: "dan-ross-li", name: "Dan Ross-Li" },
+    { id: "di-tran", name: "Di Tran" },
+    { id: "jack-manzella", name: "Jack Manzella" },
+    { id: "janelle-jones", name: "Janelle Jones" },
+    { id: "jen-ciessau", name: "Jen Ciessau" },
+    { id: "nate-royal", name: "Nate Royal" },
+    { id: "robin-bartram-brown", name: "Robin Bartram Brown" },
+    { id: "steven-plappert", name: "Steven Plappert" },
+  ],
+  "assistant-to-founder": [
+    { id: "annie-clouse", name: "Annie Clouse" },
+    { id: "ethan-havertape", name: "Ethan Havertape" },
+    { id: "logan-burchett", name: "Logan Burchett" },
+    { id: "spencer-wylie", name: "Spencer Wylie" },
+    { id: "venkat-sai-kolli", name: "Venkat Sai Kolli" },
+    { id: "zaid-bulbul", name: "Zaid Bulbul" },
+  ],
+  "comeback-kid": [
+    { id: "brad-luttrell", name: "Brad Luttrell" },
+    { id: "dan-ross-li", name: "Dan Ross-Li" },
+    { id: "maya-jamner", name: "Maya Jamner" },
+    { id: "steven-plappert", name: "Steven Plappert" },
+  ],
+  "founder-therapist": [
+    { id: "austin-lopesilvero", name: "Austin Lopesilvero" },
+    { id: "brigid-morrissey", name: "Brigid Morrissey" },
+    { id: "garrett-fahrbach", name: "Garrett Fahrbach" },
+    { id: "greg-langdon", name: "Greg Langdon" },
+    { id: "jenn-callahan", name: "Jenn Callahan" },
+    { id: "kevin-gibson", name: "Kevin Gibson" },
+    { id: "monica-bilak", name: "Monica Bilak" },
+    { id: "steve-huey", name: "Steve Huey" },
+  ],
+  "patron-saint": [
+    { id: "jpmorgan-s-louisville-startup-banking-team", name: "JPMorgan’s Louisville startup banking team" },
+    { id: "sara-blackmer", name: "Sara Blackmer" },
+    { id: "steve-huey", name: "Steve Huey" },
+    { id: "weyland-ventures", name: "Weyland Ventures" },
+  ],
+  "warm-intro": [
+    { id: "andy-steen", name: "Andy Steen" },
+    { id: "dan-ross-li", name: "Dan Ross-Li" },
+    { id: "elizabeth-rounsavall", name: "Elizabeth Rounsavall" },
+    { id: "lisa-bajorinas", name: "Lisa Bajorinas" },
+    { id: "maggie-harlow", name: "Maggie Harlow" },
+    { id: "mark-morrissey", name: "Mark Morrissey" },
+    { id: "zeeshan-bhatti", name: "Zeeshan Bhatti" },
+  ],
+  "favorite-angel": [
+    { id: "ankur-gopal", name: "Ankur Gopal" },
+    { id: "brook-smith", name: "Brook Smith" },
+    { id: "garrett-french", name: "Garrett French" },
+    { id: "gill-holland", name: "Gill Holland" },
+    { id: "kevin-porter", name: "Kevin Porter" },
+    { id: "vik-chadha", name: "Vik Chadha" },
+  ],
+  "bench-builder": [
+    { id: "austin-lopesilvero", name: "Austin Lopesilvero" },
+    { id: "casey-murphy", name: "Casey Murphy" },
+    { id: "dave-knox", name: "Dave Knox" },
+    { id: "jenn-callahan", name: "Jenn Callahan" },
+    { id: "kevin-smith", name: "Kevin Smith" },
+  ],
+  "early-adopter": [
+    { id: "aaron-rosenberg", name: "Aaron Rosenberg" },
+    { id: "ed-wooley", name: "Ed Wooley" },
+    { id: "nat-bishop", name: "Nat Bishop" },
+  ],
+  "show-me-the-money": [
+    { id: "action-intel", name: "Action Intel" },
+    { id: "eql-games", name: "EQL Games" },
+    { id: "raapid-inc", name: "RAAPID Inc." },
+    { id: "sofab-inks", name: "Sofab Inks" },
+  ],
+  "highest-velocity": [
+    { id: "duegooder", name: "DueGooder" },
+    { id: "kyndly", name: "Kyndly" },
+    { id: "sofab-inks", name: "Sofab Inks" },
+  ],
+  "mvp": [
+    { id: "arclite", name: "Arclite" },
+    { id: "francis-lego", name: "Francis Lego" },
+  ],
+  "middle-out": [
+    { id: "concord-lp", name: "Concord LP" },
+    { id: "imprintbio", name: "ImprintBio" },
+    { id: "janelle-jones", name: "Janelle Jones" },
+    { id: "mmy", name: "MMY" },
+    { id: "rebarai", name: "RebarAI" },
+  ],
+  "hey-check-this-out": [
+    { id: "dan-ross-li", name: "Dan Ross-Li" },
+    { id: "di-tran", name: "Di Tran" },
+    { id: "michael-francis", name: "Michael Francis" },
+    { id: "stacy-griggs", name: "Stacy Griggs" },
+  ],
+  "up-all-night": [
+    { id: "jonathan-vanderford", name: "Jonathan Vanderford" },
+    { id: "maya-jamner", name: "Maya Jamner" },
+    { id: "nick-mattingly", name: "Nick Mattingly" },
+  ],
+  "gift-of-gab": [
+    { id: "ben-reno-weber", name: "Ben Reno-Weber" },
+  ],
+  "most-school-spirit": [
+    { id: "janelle-jones", name: "Janelle Jones" },
+    { id: "steven-plappert", name: "Steven Plappert" },
+    { id: "waleed-bahouth", name: "Waleed Bahouth" },
+  ],
+  "dinesh-gilfoyle": [
+    { id: "dalton-powell-izaak-prats", name: "Dalton Powell & Izaak Prats" },
+    { id: "steven-plappert-logan-burchett", name: "Steven Plappert & Logan Burchett" },
+  ],
+  "drip-loma": [
+    { id: "annie-clouse", name: "Annie Clouse" },
+    { id: "jen-hartman", name: "Jen Hartman" },
+    { id: "jonathan-vanderford", name: "Jonathan Vanderford" },
+  ],
+};
+const votingApproved = true;
 export const votingPath = "/events/louies/2026/vote";
 export const ballotCategories: BallotCategory[] = awards2026.flatMap(award => {
   const candidates = finalists[award.id];

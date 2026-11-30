@@ -1,9 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { cookies } from "next/headers";
 import { Container } from "@/app/components/fm";
-import { ballotCategories, votingOpen, votingPath } from "@/data/louiesBallot2026";
-import { SESSION_COOKIE, verifySession } from "@/lib/adminAuth";
+import { ballotCategories, votingOpen } from "@/data/louiesBallot2026";
 import BallotForm from "./BallotForm";
 import BallotHero from "./BallotHero";
 
@@ -14,16 +11,10 @@ export const metadata: Metadata = {
 };
 
 export default function LouiesVote() {
-  const session = verifySession(cookies().get(SESSION_COOKIE)?.value);
   return <>
     <BallotHero />
     <Container className="mx-auto max-w-[740px] py-10">
-      {!votingOpen ? <p>Voting is closed.</p> : !session ? (
-        <div className="space-y-5">
-          <p>Sign in with an email code to vote. No password needed.</p>
-          <Link className="inline-block bg-[#16130f] px-5 py-3 text-[#f4f1ea]" href={"/login?redirect=" + encodeURIComponent(votingPath)}>Sign in to vote</Link>
-        </div>
-      ) : <BallotForm categories={ballotCategories} />}
+      {!votingOpen ? <p>Voting is closed.</p> : <BallotForm categories={ballotCategories} />}
     </Container>
   </>;
 }

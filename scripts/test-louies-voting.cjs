@@ -46,6 +46,64 @@ const Form = load('src/app/events/louies/2026/vote/BallotForm.tsx').default;
 const markup = render(React.createElement(Form, { categories }));
 assert(markup.includes('Submit ballot') && markup.includes('Skip this award'));
 assert.equal((markup.match(/<select/g) || []).length, 2);
-assert(!markup.includes('type="email"'), 'Do not ask for contact details on ballot');
+assert.match(markup, /<input[^>]+name="name"[^>]+required/);
+assert.match(markup, /<input[^>]+name="email"[^>]+type="email"[^>]+required/);
+const { parseLouiesVoter, louiesCsvCell } = load('src/lib/louiesVoters.ts');
+assert.deepEqual(parseLouiesVoter({ name: '  Jane   Example ', email: ' Jane@Example.org ' }), { name: 'Jane Example', email: 'jane@example.org' });
+for (const value of [null, {}, {name: 'Jane'}, {email: 'jane@example.org'}, {name: '   ', email: 'jane@example.org'}, {name: 'Jane', email: 'not-an-email'}, {name: 'Jane\nExample', email: 'jane@example.org'}]) assert.equal(parseLouiesVoter(value), null);
+assert.equal(louiesCsvCell('=1+1'), "\"'=1+1\"");
+assert.equal(louiesCsvCell('A,"B"'), '"A,""B"""');
 assert(render(React.createElement(Form, { categories, preview: true })).includes('Try submitting'));
-console.log('PASS: closed default, optional categories, valid and invalid votes, tallies, simple ballot and preview');
+async function checkRoutes() {
+  function mockRoute(file, modules) {
+    const js = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
+    const module = { exports: {} };
+    new Function('require', 'module', 'exports', js)(name => {
+      assert(Object.hasOwn(modules, name), 'Unexpected module: ' + name);
+      return modules[name];
+    }, module, module.exports);
+    return module.exports;
+  }
+  const stored = [];
+  const data = { ballotCategories: categories, parseBallot, votingOpen: true };
+  const voters = { parseLouiesVoter, louiesCsvCell };
+  const { POST } = mockRoute('src/app/api/louies/vote/route.ts', {
+    'next/server': { NextResponse: Response },
+    '@/data/louiesBallot2026': data,
+    '@/lib/louiesVoters': voters,
+    '@/lib/gallery': { galleryConfigured: () => true, createLouiesBallot: async (voter, choices) => stored.push({ ...voter, choices, createdAt: '2026-11-30T00:00:00.000Z' }) },
+  });
+  const request = body => new Request('https://example.org/vote', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  assert.equal((await POST(request({ choices: [a] }))).status, 400);
+  assert.equal((await POST(request({ name: 'Jane', email: 'jane@example.org', choices: [] }))).status, 400);
+  assert.equal(stored.length, 0);
+  const submitted = { name: 'Jane', email: 'JANE@example.org', choices: [a] };
+  for (let i = 0; i < 2; i++) {
+    const vote = await POST(request(submitted));
+    assert.equal(vote.status, 200);
+    assert.deepEqual(await vote.json(), {ok: true});
+  }
+  assert.equal(stored.length, 2);
+  let role;
+  const { GET } = mockRoute('src/app/api/admin/louies/ballots/route.ts', {
+    'next/headers': { cookies: () => ({ get: () => ({ value: 'test' }) }) },
+    '@/data/louiesBallot2026': data,
+    '@/lib/adminAuth': { SESSION_COOKIE: 'session', verifySession: () => role ? {role} : null },
+    '@/lib/louiesVoters': voters,
+    '@/lib/gallery': { galleryConfigured: () => true, listLouiesBallots: async () => [...stored, {choices: [b], createdAt: '2026-11-29T00:00:00.000Z'}] },
+  });
+  for (const who of [undefined, 'member']) {
+    role = who;
+    const response = await GET();
+    assert.equal(response.status, 401);
+    assert.equal(await response.text(), '');
+  }
+  role = 'admin';
+  const csv = await GET();
+  assert.equal(csv.status, 200);
+  assert.equal(csv.headers.get('Cache-Control'), 'private, no-store');
+  const body = await csv.text();
+  assert.equal((body.match(/jane@example.org/g) || []).length, 2);
+  assert(body.includes('"Yes","A"') && body.includes('"Legacy ballot","B"'));
+}
+checkRoutes().then(() => console.log('PASS: public voting, required voter fields, duplicate review, and admin-only export')).catch(error => { console.error(error); process.exitCode = 1; });

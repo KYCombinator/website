@@ -253,8 +253,8 @@ export default function Louies2024Page() {
             Every past winner, in one place.
           </SerifHeading>
           <div className="flex flex-col gap-3 sm:flex-row">
-            <Button href={louiesEvent2026.hallOfFamePath} variant="primary">
-              See the Hall of Fame
+            <Button href={louiesEvent2026.pastWinnersPath} variant="primary">
+              See past winners
             </Button>
             <Button href={louiesEvent2026.hubPath} variant="outline">
               See the 2026 Louies

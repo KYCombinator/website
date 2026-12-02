@@ -1,5 +1,5 @@
 // Past Louies winners, one entry per year. Feeds the archive pages and the
-// Hall of Fame (/events/louies/hall-of-fame). Award names match the award
+// Louies Past Winners page (/events/louies/past-winners). Award names match the award
 // names used on each year's archive page so winners can be looked up by name.
 
 export type LouiesWinner = { award: string; winner: string };

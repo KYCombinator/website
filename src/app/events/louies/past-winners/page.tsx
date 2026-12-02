@@ -4,7 +4,7 @@ import { Container, PageHero, Eyebrow, SerifHeading, Button, TextLink } from "@/
 import { louiesEvent2026, louiesHasEnded } from "@/data/louiesEvent2026";
 import { louiesWinners } from "@/data/louiesWinners";
 
-const TITLE = "Louies Hall of Fame | Louisville Startup Awards | KYX";
+const TITLE = "Louies Past Winners | Louisville Startup Awards | KYX";
 const DESCRIPTION =
   "Every founder, team, and friend of the scene who's taken home a Louie.";
 
@@ -26,7 +26,7 @@ const PHOTOS: { src: string; alt: string }[] = [
   { src: "/event-photos/louies/louies3.jpg", alt: "The Louies award winners" },
 ];
 
-export default function LouiesHallOfFamePage() {
+export default function LouiesPastWinnersPage() {
   const ended = louiesHasEnded();
   const years = louiesWinners
     .filter((y) => y.winners.length > 0)
@@ -36,7 +36,7 @@ export default function LouiesHallOfFamePage() {
     <>
       <PageHero
         eyebrow="The Louies"
-        title="Hall of Fame."
+        title="Past winners."
         intro="Every founder, team, and friend of the scene who's taken home a Louie."
       >
         {!ended ? (

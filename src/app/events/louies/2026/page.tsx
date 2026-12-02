@@ -190,7 +190,7 @@ export default function Louies2026Hub() {
         <div className="flex flex-wrap gap-x-8 gap-y-3">
           <TextLink href="/events/louies/2025">2025 Louies</TextLink>
           <TextLink href="/events/louies/2024">2024 Louies</TextLink>
-          <TextLink href={ev.hallOfFamePath}>Hall of Fame</TextLink>
+          <TextLink href={ev.pastWinnersPath}>Past winners</TextLink>
         </div>
         {nominationsOpen ? (
           <p className="text-[14px] leading-[1.6] text-[#4a443a]">

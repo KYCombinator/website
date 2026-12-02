@@ -17,7 +17,7 @@ export const louiesEvent2026 = {
   hubPath: "/events/louies/2026",
   votePath: "/events/louies/2026/vote",
   nominatePath: "/events/louies/2026/nominate",
-  hallOfFamePath: "/events/louies/hall-of-fame",
+  pastWinnersPath: "/events/louies/past-winners",
   shareUrl: "https://kycombinator.com/events/louies/2026/vote",
 } as const;
 

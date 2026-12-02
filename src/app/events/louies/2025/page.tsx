@@ -200,8 +200,8 @@ export default function Louies2025Page() {
             ))}
           </div>
           <div>
-            <TextLink href={louiesEvent2026.hallOfFamePath}>
-              See every past winner in the Hall of Fame →
+            <TextLink href={louiesEvent2026.pastWinnersPath}>
+              See every past Louies winner →
             </TextLink>
           </div>
         </Container>

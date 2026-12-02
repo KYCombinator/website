@@ -15,7 +15,7 @@ const finalists: Partial<Record<string, readonly BallotCandidate[]>> = {
     { id: "di-tran", name: "Di Tran" },
     { id: "jack-manzella", name: "Jack Manzella" },
     { id: "janelle-jones", name: "Janelle Jones" },
-    { id: "jen-ciessau", name: "Jen Ciessau" },
+    { id: "jen-ciessau", name: "Jenn Ciessau" },
     { id: "nate-royal", name: "Nate Royal" },
     { id: "robin-bartram-brown", name: "Robin Bartram Brown" },
     { id: "steven-plappert", name: "Steven Plappert" },
@@ -94,7 +94,7 @@ const finalists: Partial<Record<string, readonly BallotCandidate[]>> = {
   ],
   "mvp": [
     { id: "arclite", name: "Arclite" },
-    { id: "francis-lego", name: "Francis Lego" },
+    { id: "francis-lego", name: "Michael Francis" },
   ],
   "middle-out": [
     { id: "concord-lp", name: "Concord LP" },
@@ -128,7 +128,7 @@ const finalists: Partial<Record<string, readonly BallotCandidate[]>> = {
   ],
   "drip-loma": [
     { id: "annie-clouse", name: "Annie Clouse" },
-    { id: "jen-hartman", name: "Jen Hartman" },
+    { id: "jen-hartman", name: "Jenn Ciessau" },
     { id: "jonathan-vanderford", name: "Jonathan Vanderford" },
   ],
 };

@@ -41,11 +41,11 @@ export default function Louies2025Page() {
         intro="The ecosystem event of Louisville. An extremely local celebration of the founders, operators, and enablers who keep Louisville's startup scene moving."
       >
         <Button
-          href="https://luma.com/8rgsdubd"
+          href="https://luma.com/blnxi67y"
           external
           variant="primary"
         >
-          Register for The LOUIES
+          Register for The Louies 2026
         </Button>
       </PageHero>
 

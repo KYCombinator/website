@@ -8,8 +8,23 @@ export type LouiesWinnerYear = { year: number; winners: LouiesWinner[] };
 export const louiesWinners: LouiesWinnerYear[] = [
   {
     year: 2025,
-    // TODO: Rachel to supply 2025 winners.
-    winners: [],
+    // From The Distill, "That's a wrap" (Dec 2025). Award names match louies.js.
+    winners: [
+      { award: "Louisville’s Favorite Founder", winner: "Akhil Nair" },
+      { award: "Assistant to the Founder", winner: "Ethan Havertape" },
+      { award: "Hey Check This Out Award", winner: "Jonathan Vanderford" },
+      { award: "The Grow Relentlessly, Iterate Tirelessly (GRIT) Award", winner: "Kahlil Garmon" },
+      { award: "Up all Night Award", winner: "Maya Jamner" },
+      { award: "Gift of Gab Award", winner: "Timmy Tweet" },
+      { award: "Founder Therapist Award", winner: "Larry Horn" },
+      { award: "Warm Intro Award", winner: "Maggie Harlow" },
+      { award: "Best Community Operator", winner: "Kevin Gibson" },
+      { award: "Louisville's Favorite Angel Investor", winner: "Brook Smith" },
+      { award: "Show me the Money Award", winner: "VSimple" },
+      { award: "Highest Velocity Startup", winner: "DueGooder" },
+      { award: "MVP Award", winner: "DueGooder" },
+      { award: "SPAM Award", winner: "Xena Intelligence" },
+    ],
   },
   {
     year: 2024,

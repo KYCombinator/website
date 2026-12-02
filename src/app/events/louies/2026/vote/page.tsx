@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
-import { Container } from "@/app/components/fm";
+import { Button, Container } from "@/app/components/fm";
 import { ballotCategories, votingOpen } from "@/data/louiesBallot2026";
+import { louiesEvent2026 } from "@/data/louiesEvent2026";
 import BallotForm from "./BallotForm";
 import BallotHero, { ballotTitle } from "./BallotHero";
 
 export const dynamic = "force-dynamic";
 const voteUrl = "https://kycombinator.com/events/louies/2026/vote";
 const shareTitle = `${ballotTitle} | The Louies 2026`;
-const shareDescription = "Meet the nominees and cast your ballot in Louisville’s 2026 startup awards.";
+const shareDescription = "Pick the winners of the 2026 Louies, Louisville's startup awards, then join us Dec 10 to see who takes one home.";
 const shareImage = {
   url: "https://kycombinator.com/louies/louies-2026-vote-share.jpg",
   type: "image/jpeg",
@@ -41,7 +42,10 @@ export default function LouiesVote() {
   return <>
     <BallotHero />
     <Container className="mx-auto max-w-[740px] py-10">
-      {!votingOpen ? <p>Voting is closed.</p> : <BallotForm categories={ballotCategories} />}
+      {!votingOpen ? <div className="space-y-5">
+        <p>Voting is closed.</p>
+        <Button href={louiesEvent2026.registerUrl} external>Register for {louiesEvent2026.shortDate}</Button>
+      </div> : <BallotForm categories={ballotCategories} />}
     </Container>
   </>;
 }

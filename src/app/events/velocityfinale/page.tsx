@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { louiesEvent2026 } from "@/data/louiesEvent2026";
 import { motion, AnimatePresence } from "framer-motion";
 
 export default function VelocityPage() {
@@ -63,6 +64,22 @@ export default function VelocityPage() {
 
   return (
     <main className="relative min-h-screen bg-black text-white">
+      {/* Archive strip: this page is the 2025 Demo Day. */}
+      <aside
+        aria-label="Velocity Demo Day 2025 archive"
+        className="border-b border-white/15 border-l-4 border-l-[#c9a227] bg-[#c9a227]/15"
+      >
+        <div className="mx-auto flex max-w-[1120px] flex-col gap-2 px-5 py-3 text-sm text-white md:flex-row md:items-center md:justify-between md:gap-6 md:px-7 lg:px-10">
+          <p>This page is from Velocity Demo Day 2025.</p>
+          <Link
+            href={louiesEvent2026.hubPath}
+            className="shrink-0 border-b border-white pb-0.5 font-semibold transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c9a227]"
+          >
+            The 2026 Louies are {louiesEvent2026.shortDate} →
+          </Link>
+        </div>
+      </aside>
+
       {/* HERO: 6-part Accordion at top */}
       <section className="relative bg-black min-h-screen flex flex-col">
         {/* Horizontal Accordion - 6 parts, no gaps, goes to top */}
@@ -102,15 +119,13 @@ export default function VelocityPage() {
                 transition={{ delay: 0.45, duration: 0.6 }}
               >
                 <Link
-                  href="https://luma.com/8rgsdubd"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-block rounded-2xl border border-white/20 bg-primary-500 px-6 py-3 font-semibold backdrop-blur transition hover:bg-primary-700 text-white"
+                  href={louiesEvent2026.hubPath}
+                  className="inline-block rounded-2xl border border-white/20 bg-primary-500 px-6 py-3 font-semibold backdrop-blur transition hover:bg-primary-700 text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                 >
-                  Register to Attend
+                  See the 2026 Louies
                 </Link>
                 <p className="text-white/70 text-sm md:text-base mt-4">
-                  Thursday, December 4th, 5pm at Solyco Capital 111 West Main Street, LOUIESville, KY
+                  This event has passed. It was held Thursday, December 4, 2025 at Solyco Capital, 111 West Main Street, Louisville, KY.
                 </p>
               </motion.div>
             </div>
@@ -312,7 +327,7 @@ export default function VelocityPage() {
                   <p className="text-white/85">
                     Solyco Capital<br />
                     111 West Main Street<br />
-                    LOUIESville, KY 40206
+                    Louisville, KY 40206
                   </p>
                 </div>
 
@@ -328,12 +343,10 @@ export default function VelocityPage() {
             {/* CTA */}
             <div className="mt-8 flex flex-wrap gap-4">
               <Link
-                href="https://luma.com/8rgsdubd"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="rounded-xl bg-primary-500 hover:bg-primary-700 text-white px-6 py-3 font-semibold transition"
+                href={louiesEvent2026.hubPath}
+                className="rounded-xl bg-primary-500 hover:bg-primary-700 text-white px-6 py-3 font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               >
-                Register to Attend
+                See the 2026 Louies
               </Link>
             </div>
           </div>

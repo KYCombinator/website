@@ -10,7 +10,8 @@ function load(file) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
   }).outputText;
   const module = { exports: {} };
-  const localRequire = name => name.startsWith('@/') ? load('src/' + name.slice(2) + '.ts') : name.startsWith('.') ? load(path.resolve(path.dirname(filename), name + '.ts')) : require(name);
+  const withExt = base => fs.existsSync(base + '.ts') ? base + '.ts' : base + '.tsx';
+  const localRequire = name => name.startsWith('@/') ? load(withExt('src/' + name.slice(2))) : name.startsWith('.') ? load(withExt(path.resolve(path.dirname(filename), name))) : require(name);
   new Function('require', 'module', 'exports', source)(localRequire, module, module.exports);
   cache.set(filename, module.exports);
   return module.exports;
@@ -18,9 +19,10 @@ function load(file) {
 const { parseBallot, tallyBallots, votingOpen, ballotCategories, makeBallotDraft } = load('src/data/louiesBallot2026.ts');
 if (!ballotCategories.length) assert.equal(votingOpen, false, 'An empty ballot cannot accept votes');
 for (const c of ballotCategories) assert.equal(new Set(c.candidates.map(n => n.id)).size, c.candidates.length, 'Candidate IDs must be unique within an award');
+for (const c of ballotCategories) assert(typeof c.description === 'string' && c.description.length > 0, 'Ballot categories carry award descriptions: ' + c.id);
 const categories = [
-  { id: 'bench', name: 'Bench', candidates: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }] },
-  { id: 'patron', name: 'Patron', candidates: [{ id: 'c', name: 'C' }, { id: 'd', name: 'D' }] },
+  { id: 'bench', name: 'Bench', description: 'Bench description', candidates: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }] },
+  { id: 'patron', name: 'Patron', description: 'Patron description', candidates: [{ id: 'c', name: 'C' }, { id: 'd', name: 'D' }] },
 ];
 const a = { awardId: 'bench', candidateId: 'a' };
 const b = { awardId: 'bench', candidateId: 'b' };
@@ -44,8 +46,15 @@ const React = require('react');
 const render = require('react-dom/server').renderToStaticMarkup;
 const Form = load('src/app/events/louies/2026/vote/BallotForm.tsx').default;
 const markup = render(React.createElement(Form, { categories }));
-assert(markup.includes('Submit ballot') && markup.includes('Skip this award'));
-assert.equal((markup.match(/<select/g) || []).length, 2);
+assert(markup.includes('Submit ballot'), 'The ballot renders the submit button');
+assert.equal((markup.match(/<select/g) || []).length, 0, 'Finalists are radio cards, not dropdowns');
+for (const c of categories) {
+  assert.equal((markup.match(new RegExp('<input[^>]+type="radio"[^>]+name="vote-' + c.id + '"', 'g')) || []).length, c.candidates.length, 'One radio per finalist for ' + c.id);
+  for (const n of c.candidates) assert.match(markup, new RegExp('name="vote-' + c.id + '" value="' + n.id + '"'), 'Finalist rendered: ' + n.id);
+  assert(markup.includes('>' + c.name + '</legend>'), 'Award name is the radio group legend');
+  assert(markup.includes(c.description), 'Award description rendered');
+}
+assert.match(markup, /0 of 2 Louies decided/);
 assert.match(markup, /<input[^>]+name="name"[^>]+required/);
 assert.match(markup, /<input[^>]+name="email"[^>]+type="email"[^>]+required/);
 const { parseLouiesVoter, louiesCsvCell } = load('src/lib/louiesVoters.ts');
@@ -54,6 +63,10 @@ for (const value of [null, {}, {name: 'Jane'}, {email: 'jane@example.org'}, {nam
 assert.equal(louiesCsvCell('=1+1'), "\"'=1+1\"");
 assert.equal(louiesCsvCell('A,"B"'), '"A,""B"""');
 assert(render(React.createElement(Form, { categories, preview: true })).includes('Try submitting'));
+const Success = load('src/app/events/louies/2026/vote/BallotSuccess.tsx').default;
+const success = render(React.createElement(Success, {}));
+assert(success.includes('Your ballot is in.') && success.includes('Register for Dec 10') && success.includes('https://luma.com/blnxi67y') && success.includes('Tell a friend to vote'));
+assert(render(React.createElement(Success, { preview: true })).includes('Preview complete. No vote was recorded.'));
 async function checkRoutes() {
   function mockRoute(file, modules) {
     const js = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import NewsletterForm from "./components/home/NewsletterForm";
 import EventShowcase from "./components/home/EventShowcase";
+import LouiesFeature from "./components/home/LouiesFeature";
 import {
   APPLY_URL,
   SLACK_INVITE,
@@ -125,6 +126,9 @@ export default async function Home() {
             </div>
           </div>
         </section>
+
+        {/* ── The Louies 2026 (hidden once the event has ended) ── */}
+        <LouiesFeature />
 
         {/* ── Progress tracker ─────────────────────────────────── */}
         <section className="flex flex-col gap-3 px-5 pb-11 md:px-7 lg:px-10">

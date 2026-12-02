@@ -1,50 +1,27 @@
-"use client";
-
+import type { Metadata } from "next";
 import Image from "next/image";
-import { useState, useEffect } from "react";
 import { Container, PageHero, Eyebrow, SerifHeading, Button } from "@/app/components/fm";
+import { louiesEvent2026 } from "@/data/louiesEvent2026";
+import { winnersByAward } from "@/data/louiesWinners";
+import ArchiveBanner from "../ArchiveBanner";
 
-const Carousel = () => {
-  const [currentSlide, setCurrentSlide] = useState(0);
+// Re-render hourly so the archive banner switches once the 2026 event ends.
+export const revalidate = 3600;
 
-  const slides = [
-    { src: "/event-photos/louies/louies1.jpg", alt: "The Louies 2023 Event" },
-    { src: "/event-photos/louies/louies2.jpg", alt: "The Louies 2023 Celebration" },
-    { src: "/event-photos/louies/louies3.jpg", alt: "The Louies 2023 Awards" },
-  ];
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setCurrentSlide((prev) => (prev + 1) % slides.length);
-    }, 4000);
-
-    return () => clearInterval(timer);
-  }, []);
-
-  return (
-    <div className="relative h-full w-full overflow-hidden">
-      {slides.map((slide, index) => (
-        <div
-          key={slide.src}
-          className={`absolute inset-0 w-full h-full transition-opacity duration-1000 ${index === currentSlide ? "opacity-100" : "opacity-0"}`}
-        >
-          <Image
-            src={slide.src}
-            alt={slide.alt}
-            fill
-            className="object-cover"
-            priority
-          />
-        </div>
-      ))}
-    </div>
-  );
+export const metadata: Metadata = {
+  title: "The Louies 2024 archive | Louisville Startup Awards | KYX",
+  description: "The 2024 Louies winners: Louisville's founders, operators, and enablers.",
 };
+
+const PHOTOS: { src: string; alt: string }[] = [
+  { src: "/event-photos/louies/louies1.jpg", alt: "The Louies event" },
+  { src: "/event-photos/louies/louies2.jpg", alt: "The Louies celebration" },
+  { src: "/event-photos/louies/louies3.jpg", alt: "The Louies awards" },
+];
 
 type Award = {
   name: string;
   presentedBy?: string;
-  winner?: string;
   nominees: string[];
 };
 
@@ -62,7 +39,6 @@ const GROUPS: AwardGroup[] = [
       {
         name: "Louisville's Favorite Founder",
         presentedBy: "Dan Ross-Li of KYCombinator",
-        winner: "Steven Plappert 🏆",
         nominees: [
           "Steven Plappert",
           "Rachel Edenfield (2x)",
@@ -75,7 +51,6 @@ const GROUPS: AwardGroup[] = [
       {
         name: "Louisville's Favorite Co-Founder",
         presentedBy: "Kevin Gibson of Rise Marketing",
-        winner: "Logan Burchett 🏆",
         nominees: [
           "Cherena Fox",
           "Hannah Estes",
@@ -87,7 +62,6 @@ const GROUPS: AwardGroup[] = [
       {
         name: "Louisville's Favorite Community Supporter",
         presentedBy: "Justin Hogan of the Community Foundation",
-        winner: "Garrett French 🏆",
         nominees: [
           "Keionna Baker",
           "Garrett French",
@@ -101,7 +75,6 @@ const GROUPS: AwardGroup[] = [
       {
         name: "Most Improved Founder",
         presentedBy: "Zeeshan Bhatti of Keyhorse",
-        winner: "Aaron Peabody 🏆",
         nominees: [
           "Steven Bonhomme",
           "Aaron Peabody",
@@ -119,13 +92,11 @@ const GROUPS: AwardGroup[] = [
       {
         name: "Louisville's Favorite Angel Investor",
         presentedBy: "Rachel Edenfield of Swell",
-        winner: "Gill Holland 🏆",
         nominees: ["Garrett French", "Brook Smith", "Greg Langdon", "Gill Holland"],
       },
       {
         name: "Best Fundraise",
         presentedBy: "Kelby Price",
-        winner: "LullaFeed 🏆",
         nominees: [
           "SoFab",
           "Swell",
@@ -144,7 +115,6 @@ const GROUPS: AwardGroup[] = [
       {
         name: "Best Startup Award",
         presentedBy: "Natalia Bishop of Story",
-        winner: "RxLightning 🏆",
         nominees: [
           "Swell",
           "ValuBuddy",
@@ -156,13 +126,11 @@ const GROUPS: AwardGroup[] = [
       {
         name: "MVP Award - Best MVP",
         presentedBy: "Presenter TBA",
-        winner: "The Nori Project 🏆",
         nominees: ["Untitled Firm", "Scrub Step", "The Nori Project"],
       },
       {
         name: "SPAM Award - Best E-mail Marketing",
         presentedBy: "Garrett French of Citation Labs",
-        winner: "Xena Intelligence 🏆",
         nominees: ["Xena Intelligence", "KYCombinator", "FeedCoyote"],
       },
     ],
@@ -191,18 +159,35 @@ const GROUPS: AwardGroup[] = [
 ];
 
 export default function Louies2024Page() {
+  const winners = winnersByAward(2024);
   return (
     <>
+      <ArchiveBanner year={2024} />
+
       <PageHero
-        eyebrow="Louisville Startup Awards"
+        eyebrow="Louisville Startup Awards · Archive"
         title="The Louies 2024."
-        intro="Celebrating Louisville's most innovative founders & startups."
+        intro="The 2024 Louies celebrated Louisville's most innovative founders and startups."
       />
 
       {/* Photo band */}
       <section className="border-b border-[#16130f]">
-        <div className="relative h-[240px] w-full bg-[#eae5da] md:h-[340px] lg:h-[420px]">
-          <Carousel />
+        <div className="grid grid-cols-1 sm:grid-cols-3">
+          {PHOTOS.map((photo) => (
+            <div
+              key={photo.src}
+              className="relative h-[240px] w-full bg-[#eae5da] md:h-[300px]"
+            >
+              <Image
+                src={photo.src}
+                alt={photo.alt}
+                fill
+                priority
+                sizes="(min-width: 640px) 33vw, 100vw"
+                className="object-cover"
+              />
+            </div>
+          ))}
         </div>
       </section>
 
@@ -236,9 +221,9 @@ export default function Louies2024Page() {
                         Presented by {award.presentedBy}
                       </p>
                     )}
-                    {award.winner && (
+                    {winners[award.name] && (
                       <p className="font-[family-name:var(--font-ibm-plex-mono)] text-[11px] uppercase tracking-[0.08em] text-[var(--kyx-purple)]">
-                        Winner — {award.winner}
+                        Winner · {winners[award.name]} 🏆
                       </p>
                     )}
                   </div>
@@ -260,23 +245,19 @@ export default function Louies2024Page() {
         </section>
       ))}
 
-      {/* Call to Action */}
+      {/* Where to next */}
       <section>
         <Container className="flex flex-col items-start gap-6 py-16 lg:py-20">
-          <Eyebrow>Register &amp; vote</Eyebrow>
+          <Eyebrow>That was 2024</Eyebrow>
           <SerifHeading className="text-[32px] leading-none md:text-[40px]">
-            Be there.
+            Every past winner, in one place.
           </SerifHeading>
           <div className="flex flex-col gap-3 sm:flex-row">
-            <Button href="https://lu.ma/fb1728x3" external variant="primary">
-              Register now
+            <Button href={louiesEvent2026.hallOfFamePath} variant="primary">
+              See the Hall of Fame
             </Button>
-            <Button
-              href="https://kycombinator.typeform.com/votelouies"
-              external
-              variant="outline"
-            >
-              Vote now
+            <Button href={louiesEvent2026.hubPath} variant="outline">
+              See the 2026 Louies
             </Button>
           </div>
         </Container>

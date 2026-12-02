@@ -17,25 +17,45 @@ async function adminRecords() {
 (async () => {
   let attempted = false;
   try {
-    const page = await fetch(`${base}/events/louies/2026`);
-    assert.equal(page.status, 200);
+    const hub = await fetch(`${base}/events/louies/2026`);
+    assert.equal(hub.status, 200, 'Louies hub loads');
+    const hubHtml = await hub.text();
+    const ballotPage = await fetch(`${base}/events/louies/2026/vote`);
+    assert.equal(ballotPage.status, 200, 'Public ballot landing page loads');
+    const ballotHtml = await ballotPage.text();
+    const votingClosed = ballotHtml.includes('Voting is closed.');
+    const winnersMode = hubHtml.includes('And the Louie goes to');
+    const hubLabels = ['The LOUIES 2026.'];
+    if (!votingClosed) hubLabels.push('Vote for the winners');
+    if (!winnersMode) hubLabels.push('luma.com/blnxi67y');
+    for (const label of hubLabels) assert(hubHtml.includes(label), `Hub shows ${label}`);
+    const page = await fetch(`${base}/events/louies/2026/nominate`);
+    assert.equal(page.status, 200, 'Nominations page loads');
     const html = await page.text();
-    for (const label of ['The LOUIES 2026.', 'Comeback Kid', 'Bench Builder', 'Early Adopter', 'The Middle-Out', 'The Dinesh &amp; Gilfoyle', 'Most School Spirit', 'Submit nominations', 'Popularity Contest', 'Class President', 'The Kelly Kapoor Fashion Show at Lunch Award', 'Dan', 'Jack', 'Rachel']) assert(html.includes(label));
-    for (const removed of ['The Drip-loma', 'Future Founders', 'Spouse of the Year', 'Exits in 2026', 'RIP Award', 'Best Community Operator']) assert(!html.includes(removed), 'Removed award is not offered');
-    assert(html.includes('co-founder or early-stage employee'), 'Assistant award eligibility is clear');
-    assert(html.includes('Bench Builder'), 'Bench Builder remains available');
-    assert(html.includes('Why do they deserve this Louie? (optional)'), 'Reason is labeled optional');
-    assert(html.includes('Nominees can be anyone in Kentucky’s startup community'), 'Community eligibility guidance is clear');
-    assert(html.includes('A popularity contest for Louisville’s current favorite founder. Nominate the founder in Louisville who’s your favorite right now.'), 'Favorite Founder is a Louisville-specific popularity contest');
-    assert(html.includes('Add another nominee') && html.includes('Skip any you like'));
+    const nominationsClosed = html.includes('Nominations are closed.');
+    if (nominationsClosed) {
+      // Set before the POST so the finally sweep removes the marker record if prod ever accepts it.
+      attempted = true;
+      const closedNomination = await fetch(`${base}/api/louies/nominate`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+        name: marker, email: 'louies-test@example.invalid', website: '',
+        nominations: [{ awardId: 'middle-out', nominee: `${marker}_closed`, organization: '', reason: '' }],
+      }) });
+      assert.equal(closedNomination.status, 403, 'Closed nominations reject submissions');
+    } else {
+      for (const label of ['The LOUIES 2026.', 'Comeback Kid', 'Bench Builder', 'Early Adopter', 'The Middle-Out', 'The Dinesh &amp; Gilfoyle', 'Most School Spirit', 'Submit nominations', 'Popularity Contest', 'Class President', 'The Kelly Kapoor Fashion Show at Lunch Award', 'Dan', 'Jack', 'Rachel']) assert(html.includes(label));
+      for (const removed of ['The Drip-loma', 'Future Founders', 'Spouse of the Year', 'Exits in 2026', 'RIP Award', 'Best Community Operator']) assert(!html.includes(removed), 'Removed award is not offered');
+      assert(html.includes('co-founder or early-stage employee'), 'Assistant award eligibility is clear');
+      assert(html.includes('Bench Builder'), 'Bench Builder remains available');
+      assert(html.includes('Why do they deserve this Louie? (optional)'), 'Reason is labeled optional');
+      assert(html.includes('Nominees can be anyone in Kentucky’s startup community'), 'Community eligibility guidance is clear');
+      assert(html.includes('A popularity contest for Louisville’s current favorite founder. Nominate the founder in Louisville who’s your favorite right now.'), 'Favorite Founder is a Louisville-specific popularity contest');
+      assert(html.includes('Add another nominee') && html.includes('Skip any you like'));
+    }
     const anonymous = await fetch(`${base}/api/admin/louies`);
     assert.equal(anonymous.status, 401);
     const member = await fetch(`${base}/api/admin/louies`, { headers: { Cookie: `kyx_session=${token('member')}` } });
     assert.equal(member.status, 401);
-    const ballotPage = await fetch(`${base}/events/louies/2026/vote`);
-    assert.equal(ballotPage.status, 200, 'Public ballot landing page loads');
-    const ballotHtml = await ballotPage.text();
-    if (ballotHtml.includes('Voting is closed.')) {
+    if (votingClosed) {
       const closedVote = await fetch(`${base}/api/louies/vote`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
       });
@@ -64,8 +84,14 @@ async function adminRecords() {
     }
     const privatePage = await fetch(`${base}/admin/louies`, { redirect: 'manual' });
     assert.equal(privatePage.status, 307);
-    // Confirm authenticated retrieval and cleanup work before creating test data.
+    // Authorized administrator retrieval works whether or not nominations are open.
     const initial = await adminRecords();
+    if (nominationsClosed) {
+      assert(!initial.some(r => r.name === marker), 'Closed nominations stored nothing');
+      console.log('PASS: live hub, closed nominations rejected, ballot, admin API and pages, anonymous/member denial (submission flow skipped)');
+      return;
+    }
+    // Confirm cleanup works before creating test data.
     const probe = randomUUID();
     assert(!initial.some(r => r.id === probe));
     const cleanupProbe = await fetch(`${base}/api/admin/louies?id=${probe}`, { method: 'DELETE', headers: adminHeaders });

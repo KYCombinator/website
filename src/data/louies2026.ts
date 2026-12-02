@@ -1,6 +1,7 @@
 // Slate confirmed by Rachel: carry forward 2025, replace GRIT, add Bench Builder and Early Adopter.
 // Rachel explicitly approved publication and public nominations on November 4, 2026.
-export const nominationsOpen = true;
+// Closed Dec 2, 2026: finalists set, voting open.
+export const nominationsOpen = false;
 export const awardSections2026 = [
   { id: "people", name: "People awards", description: "For the founders, teammates, investors, and community builders moving Kentucky forward. Early Adopter and Patron Saint of Startups also welcome organizations." },
   { id: "company", name: "Company awards", description: "For Kentucky startups and teams: what they’ve built, shipped, and achieved." },
@@ -18,7 +19,7 @@ export const awards2026: LouieAward[] = [
     "id": "assistant-to-founder",
     section: "people",
     "name": "Assistant to the Founder",
-    "description": "Open to both co-founders and early-stage employees. For the co-founder or early-stage employee doing 80% of the work with 20% of the credit—it’s about the work, not the title. The Dwight Schrute of the startup world."
+    "description": "Open to both co-founders and early-stage employees. For the co-founder or early-stage employee doing 80% of the work with 20% of the credit. It’s about the work, not the title. The Dwight Schrute of the startup world."
   },
   {
     "id": "hey-check-this-out",
@@ -42,7 +43,7 @@ export const awards2026: LouieAward[] = [
     "id": "gift-of-gab",
     section: "unserious",
     "name": "Gift of Gab Award",
-    "description": "For the founder who always has something to say—whether it's a pitch, a rant, a story, a tangent, or a motivational sidebar nobody asked for. This award honors the unstoppable conversationalist whose words fill every room… and occasionally the entire Slack channel."
+    "description": "For the founder who always has something to say: whether it's a pitch, a rant, a story, a tangent, or a motivational sidebar nobody asked for. This award honors the unstoppable conversationalist whose words fill every room… and occasionally the entire Slack channel."
   },
   {
     "id": "founder-therapist",
@@ -66,7 +67,7 @@ export const awards2026: LouieAward[] = [
     "id": "favorite-angel",
     section: "people",
     "name": "Louisville's Favorite Angel Investor",
-    "description": "For the investor who believes early, invests early, and relentlessly supports founders — with money, advice, memes, or all three."
+    "description": "For the investor who believes early, invests early, and relentlessly supports founders, with money, advice, memes, or all three."
   },
   {
     "id": "show-me-the-money",
@@ -90,7 +91,7 @@ export const awards2026: LouieAward[] = [
     "id": "spam",
     section: "unserious",
     "name": "SPAM Award",
-    "description": "For the startup whose growth strategy is \"send it to everyone.\" Cold emails, DMs, outreach, guerrilla tactics — if there's a channel, they've hit it."
+    "description": "For the startup whose growth strategy is \"send it to everyone.\" Cold emails, DMs, outreach, guerrilla tactics: if there's a channel, they've hit it."
   },
   {
     "id": "bench-builder",

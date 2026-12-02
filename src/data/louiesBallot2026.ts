@@ -1,7 +1,7 @@
 import { awards2026, awardSections2026 } from "./louies2026";
 
 export type BallotCandidate = { id: string; name: string };
-export type BallotCategory = { id: string; name: string; candidates: readonly BallotCandidate[]; section?: string };
+export type BallotCategory = { id: string; name: string; description?: string; candidates: readonly BallotCandidate[]; section?: string };
 
 // Populate only with organizer-approved finalists, using existing award IDs.
 // Keep candidate IDs stable after votes start. A missing award is not on the ballot.
@@ -137,7 +137,7 @@ export const votingPath = "/events/louies/2026/vote";
 export const ballotCategories: BallotCategory[] = awards2026.flatMap(award => {
   const candidates = finalists[award.id];
   return candidates && candidates.length > 0
-    ? [{ id: award.id, name: award.name, section: award.section, candidates }]
+    ? [{ id: award.id, name: award.name, description: award.description, section: award.section, candidates }]
     : [];
 });
 export const votingOpen = votingApproved && ballotCategories.length > 0;

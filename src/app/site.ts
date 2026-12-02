@@ -11,6 +11,7 @@ export const HEADER_NAV: { label: string; href: string }[] = [
   { label: "Cinderblock", href: "/cinderblock" },
   { label: "Velocity", href: "/velocity" },
   { label: "Events", href: "/events" },
+  { label: "The Louies", href: "/events/louies" },
   { label: "Community", href: "/slack" },
   { label: "FAQs", href: "/faqs" },
 ];

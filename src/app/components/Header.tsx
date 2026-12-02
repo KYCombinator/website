@@ -2,12 +2,24 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Menu, X } from "lucide-react";
 import { APPLY_URL, HEADER_NAV } from "../site";
 import AccountMenu, { type Account } from "./AccountMenu";
+import { louiesHasEnded } from "@/data/louiesEvent2026";
 
 const LOGO = `${process.env.NEXT_PUBLIC_CDN_URL}/assets/logo.svg`;
+const LOUIES_HREF = "/events/louies";
+
+// Small gold dot marking the Louies nav item while the 2026 event is upcoming.
+function LouiesDot() {
+  return (
+    <span
+      aria-hidden="true"
+      className="mr-1.5 inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-[#c9a227]"
+    />
+  );
+}
 
 function ApplyButton() {
   return (
@@ -40,6 +52,11 @@ export default function Header({
   showApply: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  // Time-based, so decided after mount to avoid a hydration mismatch.
+  const [louiesLive, setLouiesLive] = useState(false);
+  useEffect(() => {
+    setLouiesLive(!louiesHasEnded());
+  }, []);
 
   return (
     <header className="sticky top-0 z-50 border-b border-[#16130f] bg-[#f4f1ea]">
@@ -60,13 +77,14 @@ export default function Header({
         </Link>
 
         {/* Desktop nav */}
-        <nav className="hidden items-center gap-7 font-[family-name:var(--font-ibm-plex-sans)] text-[14px] text-[#3e3930] lg:flex">
+        <nav className="hidden items-center gap-6 font-[family-name:var(--font-ibm-plex-sans)] text-[14px] text-[#3e3930] lg:flex">
           {HEADER_NAV.map(({ label, href }) => (
             <Link
               key={href}
               href={href}
-              className="transition-opacity duration-150 hover:opacity-70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kyx-purple)]"
+              className="inline-flex items-center whitespace-nowrap transition-opacity duration-150 hover:opacity-70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kyx-purple)]"
             >
+              {href === LOUIES_HREF && louiesLive && <LouiesDot />}
               {label}
             </Link>
           ))}
@@ -104,6 +122,7 @@ export default function Header({
               onClick={() => setOpen(false)}
               className="flex min-h-[44px] items-center font-[family-name:var(--font-ibm-plex-sans)] text-[15px] text-[#3e3930] transition-opacity duration-150 hover:opacity-70"
             >
+              {href === LOUIES_HREF && louiesLive && <LouiesDot />}
               {label}
             </Link>
           ))}

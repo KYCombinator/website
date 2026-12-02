@@ -5,6 +5,7 @@ import "./globals.css";
 import { fontVariables } from "./fonts";
 import Header from "./components/Header";
 import Footer from "./components/Footer";
+import LouiesBanner from "./components/louies/LouiesBanner";
 import { SESSION_COOKIE, verifySession } from "@/lib/adminAuth";
 import { getUser, galleryConfigured } from "@/lib/gallery";
 import type { Account } from "./components/AccountMenu";
@@ -61,6 +62,7 @@ export default async function RootLayout({
         />
       </head>
       <body className="min-h-screen bg-[#f4f1ea] font-[family-name:var(--font-ibm-plex-sans)] text-[#16130f] antialiased">
+        <LouiesBanner />
         <Header account={account} showApply={showApply} />
         {children}
         <Footer />

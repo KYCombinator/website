@@ -1,6 +1,11 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { Container, PageHero, Eyebrow, SerifHeading, Button } from "@/app/components/fm";
+import { SESSION_COOKIE, verifySession } from "@/lib/adminAuth";
 import VelocityForm from "./VelocityForm";
+
+// Reads the session cookie to gate the application form, so render on demand.
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Velocity Competition",
@@ -31,6 +36,7 @@ const REQUIREMENTS: [string, string][] = [
 ];
 
 export default function VelocityPage() {
+  const session = verifySession(cookies().get(SESSION_COOKIE)?.value);
   return (
     <>
       <PageHero
@@ -127,7 +133,24 @@ export default function VelocityPage() {
               requirements. This gauges interest for the next cohort — we&apos;ll follow up by email.
             </p>
           </div>
-          <VelocityForm />
+          {session ? (
+            <VelocityForm defaultEmail={session.email} />
+          ) : (
+            <div className="max-w-[640px] border border-[#d8d2c5] bg-[#eae5da] p-8">
+              <p className="font-[family-name:var(--font-instrument-serif)] text-[26px] leading-none text-[#16130f]">
+                Sign in to apply.
+              </p>
+              <p className="mt-3 max-w-[520px] text-[15px] leading-[1.6] text-[#4a443a]">
+                The Velocity application is for signed-in members. Sign in with your email — we&apos;ll
+                send a one-time code, and a new account is created on the spot if you don&apos;t have one yet.
+              </p>
+              <div className="mt-5">
+                <Button href="/login?redirect=%2Fvelocity%23interest" variant="primary">
+                  Sign in to apply
+                </Button>
+              </div>
+            </div>
+          )}
         </Container>
       </section>
     </>

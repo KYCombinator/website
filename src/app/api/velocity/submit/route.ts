@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
+import { SESSION_COOKIE, verifySession } from "@/lib/adminAuth";
 import { createVelocityInterest, galleryConfigured } from "@/lib/gallery";
 import { notifyOrganizers, sendSubmissionReceipt } from "@/lib/email";
 
@@ -11,6 +13,12 @@ const clip = (v: unknown, n: number) => String(v || "").trim().slice(0, n);
 // follow up. The three requirement confirmations must be affirmed to submit
 // (we only want interest from teams that can actually meet the bar).
 export async function POST(request: Request) {
+  // The Velocity application sits behind the sign-in wall: a valid session is required.
+  const session = verifySession(cookies().get(SESSION_COOKIE)?.value);
+  if (!session) {
+    return NextResponse.json({ error: "Please sign in to apply." }, { status: 401 });
+  }
+
   if (!galleryConfigured()) {
     return NextResponse.json({ error: "Submissions not configured." }, { status: 501 });
   }

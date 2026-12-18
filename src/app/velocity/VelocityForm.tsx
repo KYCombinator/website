@@ -18,11 +18,11 @@ const fieldCls =
 const labelCls =
   "font-[family-name:var(--font-ibm-plex-mono)] text-[11px] uppercase tracking-[0.1em] text-[#57503f]";
 
-export default function VelocityForm() {
+export default function VelocityForm({ defaultEmail = "" }: { defaultEmail?: string }) {
   const [form, setForm] = useState({
     company: "",
     founderName: "",
-    email: "",
+    email: defaultEmail,
     revenue: "",
     customers: "",
     metrics: "",

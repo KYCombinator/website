@@ -682,3 +682,29 @@
     break-after: avoid !important;
   }
 }
+
+/* Weekly founder board: three stable lanes for each goal, not dated promises. */
+.goalBoard { border: 1px solid var(--line); background: #faf8f3; padding: 20px; margin: 20px 0; }
+.goalBoard h3 { margin: 5px 0 0; }
+.goalNumbers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 16px 0 18px; }
+.goalNumbers > div { min-width: 0; border-top: 1px solid var(--line); padding-top: 10px; }
+.goalNumbers strong { display: block; margin-top: 5px; font-size: 22px; line-height: 1.1; font-weight: 400; overflow-wrap: anywhere; }
+.lanes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.readLane { display: block; }
+.lane { padding: 13px; min-width: 0; border: 1px solid var(--line); background: #f4f0e7; }
+.lane > h4 { display: flex; align-items: baseline; justify-content: space-between; font-size: 17px; font-weight: 600; margin-bottom: 6px; }
+.lane > h4 > span { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.laneCard { border: 1px solid var(--line); background: #fffdf8; padding: 12px; margin: 10px 0 0; min-width: 0; overflow-wrap: anywhere; }
+.laneCard h4 { margin: 8px 0 4px; font-size: 15px; font-weight: 600; }
+.laneCard p { font-size: 12px; line-height: 1.45; }
+.laneCard .buttons { margin-top: 10px; }
+.laneCard .btn, .laneCard .primary, .laneCard .danger { padding: 7px 8px; min-height: 36px; font-size: 10px; }
+.laneEmpty { color: var(--muted); font-size: 12px; padding: 12px 2px; }
+@media (max-width: 840px) {
+  .lanes { grid-template-columns: 1fr; }
+  .goalNumbers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.workspaceTitle { margin: 6px 0 4px; }
+.workspaceDetails { margin: 8px 0; }
+.workspaceDetails summary { cursor: pointer; color: var(--purple); font-size: 12px; margin-bottom: 8px; }
+.laneSignal { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }

@@ -19,10 +19,11 @@ import {
   getDriver,
   impact,
   decisionReady,
-  keptBets,
-  timelineGroups,
+  selectedRoadmapBets,
+  weeklyLanes,
+  reviseGoal,
+  reviseDriver,
   weekOf,
-  nextWeek,
   agentBrief,
 } from "@/lib/productRoadmap";
 import type { Roadmap, Goal, Outcome, Bet } from "@/lib/productRoadmap";
@@ -203,9 +204,9 @@ function GoalMath({ goal }: { goal: Goal }) {
     customers = customerGap(goal);
   return gap === null ? null : (
     <div className={s.math}>
-      <span className={s.mono}>Gap to target</span>
+      <span className={s.mono}>Gap to target from {numberValue(goal.baseline) !== null ? "baseline forecast" : "current"}</span>
       <strong>
-        {gap > 0 ? goalAmount(goal, gap) : "Target reached in baseline"}
+        {gap > 0 ? goalAmount(goal, gap) : "Target reached"}
       </strong>
       {customers !== null && gap > 0 && (
         <p>
@@ -217,7 +218,7 @@ function GoalMath({ goal }: { goal: Goal }) {
   );
 }
 function PrintDoc({ doc }: { doc: Roadmap }) {
-  const kept = keptBets(doc);
+  const kept = selectedRoadmapBets(doc);
   return (
     <div className={`${s.printOnly} ${s.printDoc}`}>
       <div className={s.printHeader}>
@@ -245,6 +246,7 @@ function PrintDoc({ doc }: { doc: Roadmap }) {
                     : g.baseline
                 }
               />
+              <ListField label="Current actual" value={numberValue(g.current) !== null ? goalAmount(g, numberValue(g.current)!) : g.current} />
               <ListField
                 label="Target"
                 value={
@@ -285,9 +287,7 @@ function PrintDoc({ doc }: { doc: Roadmap }) {
                       <h3>{b.title}</h3>
                       <small>
                         {statusLabels[b.status]} ·{" "}
-                        {b.targetDate
-                          ? `Week of ${b.targetDate}`
-                          : "Week not assigned"}{" "}
+                        {b.status === "complete" ? "Completed" : "This week"}{" "}
                         · {b.confidence} confidence
                       </small>
                       <dl>
@@ -326,7 +326,7 @@ function PrintDoc({ doc }: { doc: Roadmap }) {
 export default function RoadmapEditor() {
   const [doc, setDoc] = useState<Roadmap>(blankRoadmap),
     [live, setLive] = useState<Live | null>(null),
-    [mode, setMode] = useState<Mode>("strategy");
+    [mode, setMode] = useState<Mode>("timeline");
   const [ready, setReady] = useState(false),
     [error, setError] = useState(""),
     [saving, setSaving] = useState(false),
@@ -625,7 +625,7 @@ export default function RoadmapEditor() {
     const next = example ? exampleRoadmap() : blankRoadmap();
     install(next, null);
     setShare(false);
-    setMode("strategy");
+    setMode("timeline");
     setExpandedFeature(null);
     try {
       localStorage.setItem(localKey, JSON.stringify(next));
@@ -646,23 +646,17 @@ export default function RoadmapEditor() {
     }
   }
   const [bulk, setBulk] = useState(""),
-    [filter, setFilter] = useState<"all" | "candidate" | "kept" | "cut">("all"),
-    [week, setWeek] = useState(() => weekOf()),
     [notice, setNotice] = useState(""),
     [expandedFeature, setExpandedFeature] = useState<string | null>(null);
+  const week = weekOf();
   useEffect(() => {
-    if (doc.bets.some((b) => b.targetDate === nextWeek())) setWeek(nextWeek());
-  }, [doc.title]);
+    if (mode === "timeline" && expandedFeature)
+      document.getElementById("feature-decision-editor")?.scrollIntoView({ block: "start" });
+  }, [expandedFeature, mode]);
   const upGoal = (id: string, patch: Partial<Goal>) =>
-    change((d) => ({
-      ...d,
-      goals: d.goals.map((g) => (g.id === id ? { ...g, ...patch } : g)),
-    }));
+    change((d) => reviseGoal(d, id, patch));
   const upDriver = (id: string, patch: Partial<Outcome>) =>
-    change((d) => ({
-      ...d,
-      outcomes: d.outcomes.map((o) => (o.id === id ? { ...o, ...patch } : o)),
-    }));
+    change((d) => reviseDriver(d, id, patch));
   const upBet = (id: string, patch: Partial<Bet>) =>
     change((d) => ({
       ...d,
@@ -699,7 +693,6 @@ export default function RoadmapEditor() {
   const addBet = () => {
     const id = crypto.randomUUID();
     change((d) => ({ ...d, bets: [...d.bets, makeBet(id)] }));
-    setFilter("all");
     setExpandedFeature(id);
   };
   function bulkAdd() {
@@ -720,7 +713,6 @@ export default function RoadmapEditor() {
       ],
     }));
     setBulk("");
-    setFilter("all");
   }
   function keep(b: Bet, status: "active" | "testing" = "active") {
     if (!decisionReady(doc, b)) {
@@ -729,9 +721,14 @@ export default function RoadmapEditor() {
       );
       return;
     }
-    upBet(b.id, { approval: "approved", status, cutReason: "" });
+    upBet(b.id, { approval: "approved", status, targetDate: week, cutReason: "" });
     setExpandedFeature(null);
     setNotice("");
+  }
+  function investigate(b: Bet) {
+    upBet(b.id, { status: "investigating", approval: "draft" });
+    setExpandedFeature(null);
+    setNotice("Investigation is a candidate, not a weekly commitment.");
   }
   function cut(b: Bet) {
     upBet(b.id, { status: "cut", approval: "draft", targetDate: "" });
@@ -745,7 +742,7 @@ export default function RoadmapEditor() {
       outcomeId: value,
       problemId: "",
       approval: "draft",
-      status: b.status === "cut" ? "cut" : "considering",
+      status: ["cut", "parked"].includes(b.status) ? "cut" : "considering",
     });
   }
   function exportAgent() {
@@ -766,78 +763,31 @@ export default function RoadmapEditor() {
       setNotice("Copy is unavailable here. Use Download brief instead.");
     }
   }
-  const kept = keptBets(doc),
-    pending = doc.bets.filter(
-      (b) => b.status !== "cut" && !kept.some((k) => k.id === b.id),
-    ),
-    cuts = doc.bets.filter((b) => b.status === "cut"),
-    weekly = kept.filter(
-      (b) => b.targetDate === week && b.status !== "complete",
-    ),
-    unscheduled = kept.filter((b) => !b.targetDate && b.status !== "complete");
+  const selected = selectedRoadmapBets(doc, week),
+    lanes = weeklyLanes(doc, week),
+    pending = [...lanes.next, ...lanes.backlog],
+    cuts = lanes.cut,
+    weekly = lanes.thisWeek.filter((b) => b.status !== "complete");
   const driverOptions = [
     { value: "", label: "No credible driver yet" },
     ...doc.outcomes
       .filter((o) => o.goalId && doc.goals.some((g) => g.id === o.goalId))
       .map((o) => ({
         value: o.id,
-        label: `${o.title || "Untitled driver"} (${doc.goals.find((g) => g.id === o.goalId)?.title || "Goal"})`,
+        label: `${o.metric || o.title || "Untitled driver"} (${doc.goals.find((g) => g.id === o.goalId)?.title || "Goal"})`,
       })),
   ];
   function featureRow(b: Bet) {
     const d = getDriver(doc, b),
       g = getGoal(doc, b),
       estimate = impact(doc, b),
-      isKept = kept.some((k) => k.id === b.id);
-    if (expandedFeature !== b.id)
-      return (
-        <article key={b.id} className={s.compactFeature}>
-          <div>
-            <span
-              className={`${s.badge} ${isKept ? s.approved : b.status === "cut" ? s.cutBadge : s.draft}`}
-            >
-              {b.status === "cut"
-                ? "Cut"
-                : isKept
-                  ? statusLabels[b.status]
-                  : "Needs decision"}
-            </span>
-            <h3>{b.title || "Untitled feature"}</h3>
-            <p className={s.sub}>
-              {d?.title || "No business driver linked"}
-              {b.status === "cut" && b.cutReason ? ` · ${b.cutReason}` : ""}
-            </p>
-          </div>
-          <div>
-            <p className={s.estimate}>
-              {estimate !== null && g
-                ? `${goalAmount(g, estimate)} estimated impact`
-                : "Impact not quantified"}
-            </p>
-            {d && b.estimatedLift && (
-              <p className={s.sub}>
-                {liftLabel(doc, b)} · {b.confidence || "Confidence not set"}
-              </p>
-            )}
-          </div>
-          <div className={s.buttons}>
-            <Btn onClick={() => setExpandedFeature(b.id)}>
-              {isKept || b.status === "cut" ? "Edit" : "Review"}
-            </Btn>
-            {b.status !== "cut" && !isKept && (
-              <Btn danger onClick={() => cut(b)}>
-                Cut
-              </Btn>
-            )}
-          </div>
-        </article>
-      );
+      isKept = lanes.thisWeek.some((k) => k.id === b.id);
     return (
-      <article key={b.id} className={s.card}>
+      <article key={b.id} className={s.card} id="feature-decision-editor">
         <div className={s.row}>
           <div className={s.buttons}>
             <span
-              className={`${s.badge} ${isKept ? s.approved : b.status === "cut" ? s.cutBadge : s.draft}`}
+              className={`${s.badge} ${isKept ? s.approved : ["cut", "parked"].includes(b.status) ? s.cutBadge : s.draft}`}
             >
               {b.status === "cut"
                 ? "Cut"
@@ -869,18 +819,18 @@ export default function RoadmapEditor() {
         </div>
         <div className={s.stack}>
           <Field
-            label="Feature or experiment"
+            label="What will we build or try?"
             value={b.title}
             onChange={(v) => upBet(b.id, { title: v })}
             placeholder="What would you build?"
           />
           <Select
-            label="Which business driver would this move?"
+            label="What metric will it move?"
             value={b.outcomeId}
             options={driverOptions}
             onChange={(v) => setDriver(b, v)}
           />
-          {b.status === "cut" ? (
+          {["cut", "parked"].includes(b.status) ? (
             <Field
               label="Why are we cutting this?"
               area
@@ -892,7 +842,7 @@ export default function RoadmapEditor() {
           ) : (
             <>
               <Field
-                label="What is the causal link?"
+                label="Why will it move that metric?"
                 value={b.hypothesis}
                 onChange={(v) => upBet(b.id, { hypothesis: v })}
                 area
@@ -901,7 +851,7 @@ export default function RoadmapEditor() {
               />
               <div className={s.grid2}>
                 <Field
-                  label={`Expected lift${d?.unit ? ` (${d.direction === "decrease" ? "reduce" : "increase"} by ${d.unit})` : ""}`}
+                  label={`Estimated lift${d?.unit ? ` (${d.direction === "decrease" ? "reduce" : "increase"} by ${d.unit})` : ""}`}
                   value={b.estimatedLift}
                   onChange={(v) => upBet(b.id, { estimatedLift: v })}
                   placeholder="e.g. 150"
@@ -938,7 +888,7 @@ export default function RoadmapEditor() {
         {b.status !== "cut" && (
           <details className={s.details}>
             <summary>
-              Agent execution details (optional until you schedule it)
+              Agent execution details (optional until you keep it)
             </summary>
             <div className={s.stack}>
               <Field
@@ -963,16 +913,6 @@ export default function RoadmapEditor() {
                   onChange={(v) => upBet(b.id, { owner: v })}
                 />
                 <Field
-                  label="Execution week (Monday)"
-                  type="date"
-                  value={b.targetDate}
-                  onChange={(v) =>
-                    upBet(b.id, {
-                      targetDate: v ? weekOf(new Date(v + "T12:00:00")) : "",
-                    })
-                  }
-                />
-                <Field
                   label="Evidence review date"
                   type="date"
                   value={b.reviewDate}
@@ -990,7 +930,7 @@ export default function RoadmapEditor() {
           </details>
         )}
         <div className={s.buttons}>
-          {b.status === "cut" ? (
+          {["cut", "parked"].includes(b.status) ? (
             <Btn
               onClick={() =>
                 upBet(b.id, { status: "considering", approval: "draft" })
@@ -1002,7 +942,7 @@ export default function RoadmapEditor() {
             <>
               {!isKept ? (
                 <Btn primary onClick={() => keep(b)}>
-                  Keep this bet
+                  Keep · This Week
                 </Btn>
               ) : (
                 <>
@@ -1029,6 +969,7 @@ export default function RoadmapEditor() {
                   </Btn>
                 </>
               )}
+              {!isKept && <Btn onClick={() => investigate(b)}>Investigate</Btn>}
               <Btn danger onClick={() => cut(b)}>
                 Cut
               </Btn>
@@ -1037,6 +978,50 @@ export default function RoadmapEditor() {
         </div>
       </article>
     );
+  }
+  function laneCard(b: Bet, lane: "week" | "next" | "backlog") {
+    const goal = getGoal(doc, b), driver = getDriver(doc, b), estimate = impact(doc, b);
+    const reconsider = lane !== "week" && !!b.targetDate;
+    const label = b.status === "complete" ? "Done" : lane === "week"
+      ? b.status === "testing" ? "Testing" : "In progress"
+      : reconsider ? "Reconsider" : b.status === "investigating" ? "Investigate" :
+        lane === "next" ? "Candidate" : "Idea";
+    return (
+      <article className={s.laneCard} key={b.id}>
+        <span className={s.badge + " " + (lane === "week" ? s.approved : s.draft)}>{label}</span>
+        <h4>{b.title || "Untitled idea"}</h4>
+        <p className={s.sub}>{driver?.metric || "No goal metric yet"}</p>
+        {b.estimatedLift && driver && <p className={s.estimate}>{liftLabel(doc, b)}</p>}
+        {estimate !== null && goal && <p className={s.sub}>{goalAmount(goal, estimate)} estimated goal impact</p>}
+        {b.confidence && <p className={s.sub}>{b.confidence} confidence</p>}
+        {b.successSignal && <p className={s.readText + " " + s.laneSignal}>{b.successSignal}</p>}
+        {reconsider && <p className={s.sub}>Previous selection or target. Keep again to commit this week.</p>}
+        {lane === "week" && b.owner && <p className={s.sub}>{b.owner}</p>}
+        {!readonly && <div className={s.buttons}>
+          <Btn onClick={() => setExpandedFeature(b.id)}>{lane === "week" ? "Edit" : "Review"}</Btn>
+          {lane === "next" && <Btn primary onClick={() => keep(b)}>Keep</Btn>}
+          {lane !== "week" && <Btn onClick={() => investigate(b)}>Investigate</Btn>}
+          {lane !== "week" && <Btn danger onClick={() => cut(b)}>Cut</Btn>}
+        </div>}
+      </article>
+    );
+  }
+  function rawIdeaCards(goalId: string) {
+    return doc.ideas.filter((idea) => (doc.outcomes.find((d) => d.id === idea.outcomeId)?.goalId ?? "") === goalId).map((idea) => (
+      <article className={s.laneCard} key={idea.id}>
+        <span className={s.badge}>Idea</span>
+        <h4>{idea.title}</h4>
+        {idea.notes && <p className={s.readText}>{idea.notes}</p>}
+        <Btn disabled={doc.bets.length >= 150} onClick={() => {
+          change((v) => ({
+            ...v,
+            ideas: v.ideas.filter((i) => i.id !== idea.id),
+            bets: [...v.bets, { ...makeBet(idea.id, idea.outcomeId), title: idea.title, hypothesis: idea.notes }],
+          }));
+          setExpandedFeature(idea.id);
+        }}>Evaluate idea</Btn>
+      </article>
+    ));
   }
   if (!ready)
     return (
@@ -1214,34 +1199,23 @@ export default function RoadmapEditor() {
               </Btn>
             </div>
           </div>
-          <div className={s.stack}>
-            <Field
-              label="Roadmap / company name"
-              value={doc.title}
-              onChange={(v) => change((d) => ({ ...d, title: v }))}
-              readonly={readonly}
-            />
-            {doc.context && readonly ? (
-              <p className={s.readText}>{doc.context}</p>
-            ) : (
-              <Field
-                label="Context (optional)"
-                value={doc.context}
-                area
-                max={3000}
-                onChange={(v) => change((d) => ({ ...d, context: v }))}
-                readonly={readonly}
-              />
-            )}
-          </div>
+          <h2 className={s.workspaceTitle}>{doc.title || "Untitled product roadmap"}</h2>
+          {doc.context && <p className={s.readText}>{doc.context}</p>}
+          {!readonly && <details className={s.workspaceDetails}>
+            <summary>Edit workspace name & context</summary>
+            <div className={s.stack}>
+              <Field label="Roadmap / company name" value={doc.title} onChange={(v) => change((d) => ({ ...d, title: v }))} />
+              <Field label="Context (optional)" value={doc.context} area max={3000} onChange={(v) => change((d) => ({ ...d, context: v }))} />
+            </div>
+          </details>}
           <div className={s.stats}>
             {doc.goals.length} goals · {doc.outcomes.length} drivers ·{" "}
-            {kept.length} selected bets
-            {!readonly && ` · ${pending.length} to decide · ${cuts.length} cut`}
+            {selected.length} selected bets
+            {!readonly && ` · ${pending.length + doc.ideas.length} candidates / ideas · ${cuts.length} cut`}
           </div>
         </div>
         <nav className={s.tabs} aria-label="Roadmap views">
-          {(["strategy", "overview", "timeline", "method"] as Mode[])
+          {(["timeline", "overview", "strategy", "method"] as Mode[])
             .filter((m) => !readonly || m !== "strategy")
             .map((m) => (
               <button
@@ -1256,9 +1230,9 @@ export default function RoadmapEditor() {
               >
                 {
                   {
-                    strategy: "Planning · Founder decisions",
-                    overview: "Roadmap",
-                    timeline: "Weekly execution",
+                    strategy: "Goals & drivers",
+                    overview: "Monthly · Goal progress",
+                    timeline: "Weekly",
                     method: "How it works",
                   }[m]
                 }
@@ -1374,6 +1348,12 @@ export default function RoadmapEditor() {
                         placeholder="1000000"
                       />
                     </div>
+                    <Field
+                      label="Current actual (optional, same metric)"
+                      value={g.current}
+                      onChange={(v) => upGoal(g.id, { current: v })}
+                      placeholder="Actual value today, only if known"
+                    />
                     {g.kind === "revenue" && (
                       <Field
                         label="Revenue per additional customer in same period (optional)"
@@ -1538,102 +1518,6 @@ export default function RoadmapEditor() {
                 </article>
               ))}
             </section>
-            <section className={s.section}>
-              <div className={s.sectionhead}>
-                <div>
-                  <span className={s.mono}>03 / Feature decisions</span>
-                  <h2>What actually moves the goal?</h2>
-                  <p>
-                    Go idea by idea. Keep only features with a credible driver,
-                    an estimated lift and a way to test it. Cut anything that
-                    cannot be linked to growth.
-                  </p>
-                </div>
-                <Btn primary disabled={doc.bets.length >= 150} onClick={addBet}>
-                  + Feature
-                </Btn>
-              </div>
-              <details className={s.details}>
-                <summary>Paste a list of product ideas to evaluate</summary>
-                <label className={s.field}>
-                  One feature per line
-                  <textarea
-                    className={s.text}
-                    rows={5}
-                    value={bulk}
-                    onChange={(e) => setBulk(e.target.value)}
-                    placeholder={
-                      "Share connection insights\nImprove onboarding\nRedesign badge animation"
-                    }
-                  />
-                </label>
-                <Btn
-                  disabled={!bulk.trim() || doc.bets.length >= 150}
-                  onClick={bulkAdd}
-                >
-                  Add to decision list
-                </Btn>
-              </details>
-              {doc.ideas.length > 0 && (
-                <div className={s.notice}>
-                  This draft contains {doc.ideas.length} older inbox ideas. Move
-                  them into feature decisions to evaluate them on the same
-                  basis.
-                  <Btn
-                    onClick={() =>
-                      change((v) => ({
-                        ...v,
-                        bets: [
-                          ...v.bets,
-                          ...v.ideas.map((i) => ({
-                            ...makeBet(i.id, i.outcomeId),
-                            title: i.title,
-                            hypothesis: i.notes,
-                          })),
-                        ],
-                        ideas: [],
-                      }))
-                    }
-                  >
-                    Move ideas to decisions
-                  </Btn>
-                </div>
-              )}
-              <div className={s.buttons}>
-                {(["all", "candidate", "kept", "cut"] as const).map((v) => (
-                  <button
-                    className={`${s.tab} ${filter === v ? s.selected : ""}`}
-                    type="button"
-                    key={v}
-                    onClick={() => setFilter(v)}
-                    aria-pressed={filter === v}
-                  >
-                    {
-                      {
-                        all: `All (${doc.bets.length})`,
-                        candidate: `To decide (${pending.length})`,
-                        kept: `Kept (${kept.length})`,
-                        cut: `Cut (${cuts.length})`,
-                      }[v]
-                    }
-                  </button>
-                ))}
-              </div>
-              {(filter === "all"
-                ? doc.bets
-                : filter === "candidate"
-                  ? pending
-                  : filter === "kept"
-                    ? kept
-                    : cuts
-              ).map(featureRow)}
-              {!doc.bets.length && (
-                <div className={s.empty}>
-                  Start with your whole feature list, then make the decision one
-                  by one.
-                </div>
-              )}
-            </section>
           </>
         )}
         {mode === "overview" && (
@@ -1641,20 +1525,19 @@ export default function RoadmapEditor() {
             <div className={s.sectionhead}>
               <div>
                 <span className={s.mono}>Shareable roadmap</span>
-                <h2>Stable goals. Dynamic bets.</h2>
+                <h2>Progress toward company goals.</h2>
                 <p>
-                  Only deliberate, credible feature bets appear here. Estimates
-                  are separate hypotheses, not additive forecasts.
+                  The latest entered metrics, not a calendar of promised features. Only current selected or completed bets appear here.
                 </p>
               </div>
               {!readonly && (
                 <Btn primary onClick={() => setMode("strategy")}>
-                  Edit planning
+                  Edit goals & drivers
                 </Btn>
               )}
             </div>
             {!doc.goals.length && (
-              <div className={s.empty}>Add a company goal in Planning.</div>
+              <div className={s.empty}>Add a company goal in Goals & drivers.</div>
             )}
             {doc.goals.map((g) => (
               <article key={g.id} className={s.card}>
@@ -1673,6 +1556,7 @@ export default function RoadmapEditor() {
                         ? goalAmount(g, numberValue(g.baseline)!)
                         : g.baseline,
                     ],
+                    ["Current actual", numberValue(g.current) !== null ? goalAmount(g, numberValue(g.current)!) : g.current],
                     [
                       "Target",
                       numberValue(g.target) !== null
@@ -1698,7 +1582,7 @@ export default function RoadmapEditor() {
                         {d.metric} · {d.baseline || "Not set"} →{" "}
                         {d.target || "Not set"} {d.unit}
                       </p>
-                      {kept
+                      {selected
                         .filter((b) => b.outcomeId === d.id)
                         .map((b) => (
                           <div className={s.overviewRow} key={b.id}>
@@ -1714,14 +1598,12 @@ export default function RoadmapEditor() {
                               {liftLabel(doc, b)} · {displayImpact(doc, b)}
                             </div>
                             <p className={s.sub}>
-                              {b.targetDate
-                                ? `Week of ${b.targetDate}`
-                                : "Week not assigned"}{" "}
+                              {b.status === "complete" ? "Completed" : "This week"}{" "}
                               · {b.successSignal}
                             </p>
                           </div>
                         ))}
-                      {!kept.some((b) => b.outcomeId === d.id) && (
+                      {!selected.some((b) => b.outcomeId === d.id) && (
                         <p className={s.sub}>No selected feature bets yet.</p>
                       )}
                     </div>
@@ -1738,147 +1620,102 @@ export default function RoadmapEditor() {
           <section className={s.section}>
             <div className={s.sectionhead}>
               <div>
-                <span className={s.mono}>Weekly execution</span>
-                <h2>What should agents do this week?</h2>
-                <p>
-                  Assign a week to selected bets only. Export the current
-                  execution brief instead of committing to a feature calendar
-                  for the year.
-                </p>
+                <span className={s.mono}>Week of {week}</span>
+                <h2>Goals stay. Bets change.</h2>
+                <p>Keep the work that can move a goal this week. Rank what may come next, without promised dates.</p>
               </div>
+              {!readonly && <div className={s.buttons}>
+                <Btn onClick={() => setMode("strategy")}>Edit goals</Btn>
+                <Btn primary disabled={doc.bets.length >= 150} onClick={addBet}>+ Idea</Btn>
+              </div>}
             </div>
-            <div className={s.row}>
-              <Field
-                label="Execution week (Monday)"
-                type="date"
-                value={week}
-                onChange={(v) => {
-                  if (v) setWeek(weekOf(new Date(v + "T12:00:00")));
-                }}
-              />
+            {!readonly && <>
               <div className={s.buttons}>
-                <Btn onClick={() => setWeek(weekOf())}>This week</Btn>
-                <Btn onClick={() => setWeek(nextWeek())}>Next week</Btn>
-                {!readonly && (
-                  <>
-                    <Btn
-                      primary
-                      disabled={!weekly.length}
-                      onClick={() => void copyAgent()}
-                    >
-                      Copy agent brief
-                    </Btn>
-                    <Btn disabled={!weekly.length} onClick={exportAgent}>
-                      Download agent brief
-                    </Btn>
-                  </>
-                )}
+                <Btn primary disabled={!weekly.length} onClick={() => void copyAgent()}>Copy agent brief</Btn>
+                <Btn disabled={!weekly.length} onClick={exportAgent}>Download agent brief</Btn>
               </div>
-            </div>
-            {weekly.map((b) => (
-              <article key={b.id} className={s.card}>
+              <details className={s.details}>
+                <summary>Paste a list of ideas</summary>
+                <label className={s.field}>One idea per line
+                  <textarea className={s.text} rows={4} value={bulk} onChange={(e) => setBulk(e.target.value)} placeholder={"Share connection insights\nImprove onboarding"} />
+                </label>
+                <Btn disabled={!bulk.trim() || doc.bets.length >= 150} onClick={bulkAdd}>Add to Idea Backlog</Btn>
+              </details>
+              {expandedFeature && doc.bets.some((b) => b.id === expandedFeature) &&
+                featureRow(doc.bets.find((b) => b.id === expandedFeature)!)}
+            </>}
+            {!doc.goals.length && <div className={s.empty}>
+              <p>Define a revenue or customer goal before committing to a bet.</p>
+              {!readonly && <Btn primary onClick={() => { addGoal(); setMode("strategy"); }}>+ Goal</Btn>}
+            </div>}
+            {doc.goals.map((g) => {
+              const group = weeklyLanes(doc, week, g.id);
+              const raw = rawIdeaCards(g.id);
+              return <article key={g.id} className={s.goalBoard}>
                 <div className={s.row}>
-                  <span className={s.badge}>{statusLabels[b.status]}</span>
-                  <span className={s.mono}>{getGoal(doc, b)?.title}</span>
+                  <div>
+                    <span className={s.mono}>{g.framework} · {g.metric || "Metric not set"}{g.deadline ? " · by " + g.deadline : ""}</span>
+                    <h3>{g.title || "Untitled goal"}</h3>
+                  </div>
+                  {!readonly && <Btn onClick={() => setMode("strategy")}>Edit goal</Btn>}
                 </div>
-                <h3 className={s.overviewTitle}>{b.title}</h3>
-                <p className={s.sub}>
-                  {getDriver(doc, b)?.title} · {liftLabel(doc, b)} ·{" "}
-                  {displayImpact(doc, b)}
-                </p>
-                <p className={s.readText}>{b.successSignal}</p>
-                {!readonly && (
-                  <div className={s.stack}>
-                    <div className={s.grid2}>
-                      <Field
-                        label="Assigned agent / owner"
-                        value={b.owner}
-                        onChange={(v) => upBet(b.id, { owner: v })}
-                      />
-                      <Field
-                        label="Evidence review date"
-                        type="date"
-                        value={b.reviewDate}
-                        onChange={(v) => upBet(b.id, { reviewDate: v })}
-                      />
-                    </div>
-                    <Field
-                      label="Agent execution scope"
-                      area
-                      max={3000}
-                      value={b.aiScope}
-                      onChange={(v) => upBet(b.id, { aiScope: v })}
-                    />
-                    <Field
-                      label="Human review boundaries"
-                      area
-                      max={3000}
-                      value={b.humanDecision}
-                      onChange={(v) => upBet(b.id, { humanDecision: v })}
-                    />
-                    <Field
-                      label="Findings / next decision"
-                      area
-                      max={3000}
-                      value={b.findings}
-                      onChange={(v) => upBet(b.id, { findings: v })}
-                    />
-                    <div className={s.buttons}>
-                      <Btn onClick={() => upBet(b.id, { targetDate: "" })}>
-                        Unassign week
-                      </Btn>
-                      <Btn onClick={() => upBet(b.id, { status: "complete" })}>
-                        Mark complete
-                      </Btn>
-                    </div>
+                <div className={s.goalNumbers}>
+                  {[
+                    ["Baseline / forecast", g.baseline],
+                    ["Current actual", g.current],
+                    ["Target", g.target],
+                  ].map(([label, value]) => <div key={label}>
+                    <span className={s.mono}>{label}</span>
+                    <strong>{numberValue(value) !== null ? goalAmount(g, numberValue(value)!) : "Not set"}</strong>
+                  </div>)}
+                  <div><span className={s.mono}>Gap {numberValue(g.baseline) !== null ? "from baseline" : "from current"}</span>
+                    <strong>{goalGap(g) === null ? "Not set" : goalAmount(g, Math.max(0, goalGap(g)!))}</strong>
                   </div>
-                )}
-              </article>
-            ))}
-            {!weekly.length && (
-              <div className={s.empty}>
-                No selected bets scheduled for this week.
-              </div>
-            )}
-            {!readonly && (
-              <div className={s.details}>
-                <h3>Selected bets waiting for a week</h3>
-                {unscheduled.map((b) => (
-                  <div className={s.overviewRow} key={b.id}>
-                    <div className={s.row}>
-                      <strong>{b.title}</strong>
-                      <Btn onClick={() => upBet(b.id, { targetDate: week })}>
-                        Assign to this week
-                      </Btn>
-                    </div>
-                    <p className={s.sub}>
-                      {liftLabel(doc, b)} · {displayImpact(doc, b)}
-                    </p>
-                  </div>
-                ))}
-                {!unscheduled.length && (
-                  <p className={s.sub}>Nothing waiting for a week.</p>
-                )}
-              </div>
-            )}
-            <div className={s.details}>
-              <h3>Other planned weeks</h3>
-              {Object.entries(timelineGroups(doc).groups)
-                .filter(([date]) => date !== week)
-                .map(([date, bets]) => (
-                  <div className={s.month} key={date}>
-                    <div className={s.mono}>Week of {date}</div>
-                    <div>
-                      {bets.map((b) => (
-                        <div className={s.timelineItem} key={b.id}>
-                          {b.title} · {statusLabels[b.status]}
-                        </div>
-                      ))}
-                      <Btn onClick={() => setWeek(date)}>Open week</Btn>
-                    </div>
-                  </div>
-                ))}
-            </div>
+                </div>
+                <div className={readonly ? s.readLane : s.lanes}>
+                  <section className={s.lane} aria-label={g.title + ": This Week"}>
+                    <h4>This Week <span>{group.thisWeek.length}</span></h4>
+                    <p className={s.sub}>Explicitly kept for this week.</p>
+                    {group.thisWeek.map((b) => laneCard(b, "week"))}
+                    {!group.thisWeek.length && <div className={s.laneEmpty}>No commitments yet.</div>}
+                  </section>
+                  {!readonly && <>
+                    <section className={s.lane} aria-label={g.title + ": Next"}>
+                      <h4>Next <span>{group.next.length}</span></h4>
+                      <p className={s.sub}>Ranked candidates, not promised dates.</p>
+                      {group.next.map((b) => laneCard(b, "next"))}
+                      {!group.next.length && <div className={s.laneEmpty}>No evaluated candidates.</div>}
+                    </section>
+                    <section className={s.lane} aria-label={g.title + ": Idea Backlog"}>
+                      <h4>Idea Backlog <span>{group.backlog.length + raw.length}</span></h4>
+                      <p className={s.sub}>Unprioritized ideas.</p>
+                      {group.backlog.map((b) => laneCard(b, "backlog"))}
+                      {raw}
+                      {!group.backlog.length && !raw.length && <div className={s.laneEmpty}>No unprioritized ideas.</div>}
+                    </section>
+                  </>}
+                </div>
+              </article>;
+            })}
+            {!readonly && <>
+              {(!doc.goals.length || weeklyLanes(doc, week, "").backlog.length > 0 || rawIdeaCards("").length > 0) && <section className={s.goalBoard} aria-label="Unlinked Idea Backlog">
+                <div className={s.row}><h3>Idea Backlog</h3><Btn onClick={addBet} disabled={doc.bets.length >= 150}>+ Idea</Btn></div>
+                <p className={s.sub}>Unprioritized or not linked to a company goal. Evaluate before selecting.</p>
+                <div className={s.lanes}>
+                  {weeklyLanes(doc, week, "").backlog.map((b) => laneCard(b, "backlog"))}
+                  {rawIdeaCards("")}
+                </div>
+                {!weeklyLanes(doc, week, "").backlog.length && !rawIdeaCards("").length && <div className={s.laneEmpty}>No unlinked ideas.</div>}
+              </section>}
+              <details className={s.details}>
+                <summary>Cut / parked ({cuts.length})</summary>
+                {cuts.map((b) => <article className={s.laneCard} key={b.id}>
+                  <h4>{b.title || "Untitled idea"}</h4>
+                  {b.cutReason && <p className={s.sub}>{b.cutReason}</p>}
+                  <Btn onClick={() => { upBet(b.id, { status: "considering", approval: "draft" }); setExpandedFeature(b.id); }}>Reconsider</Btn>
+                </article>)}
+              </details>
+            </>}
           </section>
         )}
         {mode === "method" && (
@@ -1903,12 +1740,12 @@ export default function RoadmapEditor() {
                 [
                   "03",
                   "Challenge every idea",
-                  "Which driver moves? How much? Why? How confident are you? If a credible answer does not exist, cut the feature.",
+                  "Which driver moves? How much? Why? How confident are you? If the connection is unclear, investigate or cut it before making a commitment.",
                 ],
                 [
                   "04",
                   "Select weekly bets",
-                  "Keep only the most promising choices. Replan the execution work every week, not the company goal.",
+                  "Keep the best choices explicitly for This Week. Next is a ranked candidate list, not dates; unprioritized ideas belong in the Idea Backlog.",
                 ],
                 [
                   "05",
@@ -1918,7 +1755,7 @@ export default function RoadmapEditor() {
                 [
                   "06",
                   "Measure and change direction",
-                  "Review evidence and confidence. Keep, test, cut or revise a bet. Do not add overlapping estimates together or mistake shipping for impact.",
+                  "Review evidence. An unfinished bet returns to Next for reconsideration, not automatic carryover. Material changes to goal or driver assumptions require a new Keep decision.",
                 ],
               ].map(([n, h, p]) => (
                 <article key={n}>

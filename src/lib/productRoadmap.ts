@@ -16,6 +16,7 @@ const date = z
 const approval = z.enum(["draft", "approved"]);
 export const statuses = [
   "considering",
+  "investigating",
   "active",
   "testing",
   "parked",
@@ -24,6 +25,7 @@ export const statuses = [
 ] as const;
 export const statusLabels: Record<(typeof statuses)[number], string> = {
   considering: "To decide",
+  investigating: "Investigate",
   active: "Keep / build",
   testing: "Testing",
   parked: "Parked",
@@ -37,6 +39,7 @@ const goalSchema = z.object({
   kind: z.enum(["revenue", "customers"]),
   metric: short,
   baseline: short,
+  current: short.default(""),
   target: short,
   deadline: date,
   revenuePerCustomer: short,
@@ -152,6 +155,7 @@ export const makeGoal = (id: string): Goal => ({
   kind: "revenue",
   metric: "",
   baseline: "",
+  current: "",
   target: "",
   deadline: "",
   revenuePerCustomer: "",
@@ -213,7 +217,7 @@ export function numberValue(value: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 export function goalGap(g: Goal) {
-  const base = numberValue(g.baseline),
+  const base = numberValue(g.baseline) ?? numberValue(g.current),
     target = numberValue(g.target);
   if (base === null || target === null || base < 0 || target < 0) return null;
   return target - base;
@@ -279,6 +283,77 @@ export function keptBets(doc: Roadmap) {
       ["active", "testing", "complete"].includes(b.status) &&
       decisionReady(doc, b),
   );
+}
+// Material assumptions define the measurement, horizon, quantity or causal math.
+// Display labels and optional evidence notes are cosmetic. Equivalent numeric
+// formatting and whitespace do not require reapproval.
+const normalizedText = (value: string) => value.trim().replace(/\s+/g, " ");
+const normalizedNumber = (value: string) => numberValue(value) ?? normalizedText(value);
+function materialGoal(g: Goal) {
+  return JSON.stringify([g.kind, normalizedText(g.metric), normalizedNumber(g.baseline),
+    normalizedNumber(g.current), normalizedNumber(g.target), g.deadline,
+    normalizedNumber(g.revenuePerCustomer), normalizedText(g.why)]);
+}
+function materialDriver(d: Outcome) {
+  return JSON.stringify([d.goalId, normalizedText(d.metric), normalizedNumber(d.baseline),
+    normalizedNumber(d.target), normalizedText(d.unit), d.direction,
+    normalizedNumber(d.valuePerUnit), normalizedText(d.mathNote)]);
+}
+function invalidateDependent(doc: Roadmap, affected: (b: Bet) => boolean): Roadmap {
+  return {
+    ...doc,
+    bets: doc.bets.map((b) =>
+      affected(b) && b.approval === "approved"
+        ? { ...b, approval: "draft", status: "considering" }
+        : b,
+    ),
+  };
+}
+export function reviseGoal(doc: Roadmap, id: string, patch: Partial<Goal>): Roadmap {
+  const original = doc.goals.find((g) => g.id === id);
+  if (!original) return doc;
+  const updated = { ...original, ...patch };
+  const next = { ...doc, goals: doc.goals.map((g) => g.id === id ? updated : g) };
+  return materialGoal(original) === materialGoal(updated)
+    ? next
+    : invalidateDependent(next, (b) => getDriver(doc, b)?.goalId === id);
+}
+export function reviseDriver(doc: Roadmap, id: string, patch: Partial<Outcome>): Roadmap {
+  const original = doc.outcomes.find((d) => d.id === id);
+  if (!original) return doc;
+  const updated = { ...original, ...patch };
+  const next = { ...doc, outcomes: doc.outcomes.map((d) => d.id === id ? updated : d) };
+  return materialDriver(original) === materialDriver(updated)
+    ? next
+    : invalidateDependent(next, (b) => b.outcomeId === id);
+}
+// Deliberate goal-local lanes. Week rollover never promotes a bet automatically.
+// Historic completed work stays in monthly progress, not in Next.
+export function weeklyLanes(doc: Roadmap, week: string, goalId?: string) {
+  const bets = doc.bets.filter((b) => goalId === undefined || (getGoal(doc, b)?.id ?? "") === goalId);
+  const kept = new Set(keptBets(doc).map((b) => b.id));
+  const thisWeek = bets.filter((b) => kept.has(b.id) && b.targetDate === week);
+  const available = bets.filter((b) => !thisWeek.includes(b) &&
+    !["cut", "parked", "complete"].includes(b.status));
+  const confidence = { high: 3, medium: 2, low: 1, "": 0 };
+  const next = available.filter((b) => decisionReady(doc, b))
+    .sort((a, b) => {
+      const ai = impact(doc, a), bi = impact(doc, b);
+      if (getGoal(doc, a)?.id === getGoal(doc, b)?.id) {
+        if (ai !== null && bi !== null) return bi - ai || confidence[b.confidence] - confidence[a.confidence];
+        if (ai !== null || bi !== null) return ai !== null ? -1 : 1;
+      }
+      return confidence[b.confidence] - confidence[a.confidence];
+    });
+  return {
+    thisWeek,
+    next,
+    backlog: available.filter((b) => !next.includes(b)),
+    cut: bets.filter((b) => ["cut", "parked"].includes(b.status)),
+  };
+}
+export function selectedRoadmapBets(doc: Roadmap, week = weekOf()) {
+  return keptBets(doc).filter((b) => b.status === "complete" || b.targetDate === week);
 }
 export function removeOutcome(doc: Roadmap, id: string): Roadmap {
   return {
@@ -354,7 +429,7 @@ export function agentBrief(doc: Roadmap, week: string) {
     lines.push(
       `## ${b.title}`,
       `Mode: ${statusLabels[b.status]}`,
-      `Company goal: ${g.title}; ${g.metric}: ${g.baseline || "baseline not set"} → ${g.target || "target not set"}${g.deadline ? " by " + g.deadline : ""}`,
+      `Company goal: ${g.title}; ${g.metric}: ${g.baseline || g.current || "baseline not set"} → ${g.target || "target not set"}${g.deadline ? " by " + g.deadline : ""}`,
       `Business driver: ${d.title} (${d.baseline || "baseline not set"} → ${d.target || "target not set"} ${d.unit})`,
       `Hypothesis: ${b.hypothesis}`,
       `Estimated lift: ${b.estimatedLift} ${d.unit} (${d.direction}); confidence: ${b.confidence}${dollar === null ? "" : `; illustrative/estimated goal contribution: ${dollar.toLocaleString("en-US")}`}`,
@@ -374,7 +449,7 @@ export function exampleRoadmap(): Roadmap {
   const g = "15b3c738-3f5b-4b04-8d2a-5b4b4bda8ab1",
     acq = "15b3c738-3f5b-4b04-8d2a-5b4b4bda8ab2",
     ret = "15b3c738-3f5b-4b04-8d2a-5b4b4bda8ab3";
-  const week = nextWeek();
+  const week = weekOf();
   return {
     ...blankRoadmap(),
     title: "Swell · Example founder roadmap",
@@ -386,6 +461,7 @@ export function exampleRoadmap(): Roadmap {
         title: "Reach $1M in annual recurring revenue",
         metric: "ARR ($)",
         baseline: "720000",
+        current: "600000",
         target: "1000000",
         deadline: "2027-12-31",
         revenuePerCustomer: "120",
@@ -465,8 +541,8 @@ export function exampleRoadmap(): Roadmap {
         successSignal:
           "Measure opt-in, helpful follow-up use and retention in the existing subscriber cohort, not notification opens alone.",
         confidence: "medium",
-        approval: "approved",
-        status: "active",
+        approval: "draft",
+        status: "considering",
         aiScope:
           "Prototype opt-in check-ins, preserve conversation context, implement instrumentation and quiet notification handling.",
         humanDecision:
@@ -482,14 +558,20 @@ export function exampleRoadmap(): Roadmap {
           "Illustrative cut: no credible link to acquisition or retention. Do not spend time on it.",
       },
     ],
-    ideas: [],
+    ideas: [
+      {
+        ...makeIdea("15b3c738-3f5b-4b04-8d2a-5b4b4bda8ab8", ret),
+        title: "Give people a playful daily reason to return",
+        notes: "Unprioritized concept: investigate the return loop before estimating the retention effect.",
+      },
+    ],
     problems: [],
   };
 }
 // A view link exposes only the deliberate roadmap, not the founder's cut list,
 // scratch research or implementation notes. Agent briefs are exported by editors.
 export function publicRoadmap(doc: Roadmap): Roadmap {
-  const bets = keptBets(doc).map((b) => ({
+  const bets = selectedRoadmapBets(doc).map((b) => ({
     ...b,
     problemId: "",
     aiScope: "",

@@ -682,9 +682,3 @@
     break-after: avoid !important;
   }
 }
-@media print {
-  .printDoc .printBet small {
-    display: block;
-    break-after: avoid;
-  }
-}

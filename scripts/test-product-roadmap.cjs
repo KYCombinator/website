@@ -2,8 +2,6 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const ts = require("typescript");
 const { randomUUID } = require("node:crypto");
-// Same lightweight TS loader used by the site's existing tests. The model is
-// pure; no AWS credentials or live table are needed to test it.
 const src = ts.transpileModule(
   fs.readFileSync("src/lib/productRoadmap.ts", "utf8"),
   { compilerOptions: { module: ts.ModuleKind.CommonJS } },
@@ -14,49 +12,84 @@ const {
   roadmapSchema,
   blankRoadmap,
   exampleRoadmap,
+  makeGoal,
   makeOutcome,
   makeProblem,
   makeBet,
   makeIdea,
   removeOutcome,
   removeProblem,
+  removeGoal,
   timelineGroups,
+  numberValue,
+  goalGap,
+  customerGap,
+  driverNeed,
+  impact,
+  decisionReady,
+  keptBets,
+  publicRoadmap,
+  agentBrief,
+  nextWeek,
 } = mod.exports;
 assert(roadmapSchema.safeParse(blankRoadmap()).success);
 const example = exampleRoadmap();
 assert(roadmapSchema.safeParse(example).success);
 assert(example.title.includes("Swell"));
 assert(
-  example.context.includes("ALL metrics") &&
-    example.context.includes("invented"),
+  example.context.includes("invented") &&
+    example.context.includes("ALL revenue"),
 );
+assert.equal(goalGap(example.goals[0]), 280000);
+assert.equal(customerGap(example.goals[0]), 2334);
+assert.equal(driverNeed(example.outcomes[0]), 2000);
+assert.equal(driverNeed(example.outcomes[1]), 334);
+assert.equal(impact(example, example.bets[0]), 60000);
+assert.equal(impact(example, example.bets[1]), 30000);
+assert.equal(impact(example, example.bets[2]), 18000);
+assert.equal(keptBets(example).length, 3);
+assert(!decisionReady(example, example.bets[3]));
+assert.equal(numberValue(""), null);
+assert.equal(numberValue("maybe 100"), null);
+const view = publicRoadmap(example);
+assert.equal(view.bets.length, 3);
+assert(view.bets.every((b) => !b.aiScope && !b.humanDecision && !b.findings));
+assert(!JSON.stringify(view).includes("decorative badge"));
+assert(roadmapSchema.safeParse(view).success);
+const brief = agentBrief(example, nextWeek());
 assert(
-  example.outcomes.every(
-    (o) =>
-      o.baseline.startsWith("ILLUSTRATIVE:") &&
-      o.target.startsWith("ILLUSTRATIVE:"),
-  ),
+  brief.includes("Make connection insights easier to share") &&
+    brief.includes("Remove verified friction"),
 );
-assert(example.problems.every((p) => p.evidence.startsWith("ILLUSTRATIVE:")));
-const outcome = makeOutcome(randomUUID()),
+assert(!brief.includes("Redesign a decorative badge animation"));
+assert(!brief.includes("Follow up when"));
+const goal = makeGoal(randomUUID()),
+  outcome = makeOutcome(randomUUID(), goal.id),
   problem = makeProblem(randomUUID(), outcome.id),
   bet = makeBet(randomUUID(), outcome.id, problem.id),
   idea = makeIdea(randomUUID(), outcome.id);
-assert.equal(outcome.approval, "draft");
 assert.equal(bet.approval, "draft");
 assert.equal(bet.status, "considering");
 const model = {
   ...blankRoadmap(),
+  goals: [goal],
   outcomes: [outcome],
   problems: [problem],
   bets: [bet],
   ideas: [idea],
 };
 assert(roadmapSchema.safeParse(model).success);
+assert(!decisionReady(model, bet));
 assert(
   !roadmapSchema.safeParse({
     ...model,
     bets: [{ ...bet, outcomeId: randomUUID() }],
+  }).success,
+);
+assert(
+  !roadmapSchema.safeParse({
+    ...model,
+    outcomes: [{ ...outcome, goalId: randomUUID() }],
   }).success,
 );
 assert(
@@ -81,36 +114,26 @@ assert(
     bets: [{ ...bet, hypothesis: "x".repeat(3001) }],
   }).success,
 );
-const deleted = removeOutcome(model, outcome.id);
-assert.equal(deleted.outcomes.length, 0);
-assert.equal(deleted.bets.length, 0);
-assert.equal(deleted.problems.length, 0);
-assert.equal(deleted.ideas[0].outcomeId, "");
-assert(roadmapSchema.safeParse(deleted).success);
-const unlink = removeProblem(model, problem.id);
-assert.equal(unlink.bets[0].problemId, "");
-assert(roadmapSchema.safeParse(unlink).success);
-const plan = {
-  ...model,
-  bets: [
-    { ...bet, targetDate: "2027-02-01" },
-    {
-      ...makeBet(randomUUID(), outcome.id),
-      targetDate: "2027-02-02",
-      status: "parked",
-    },
-    {
-      ...makeBet(randomUUID(), outcome.id),
-      targetDate: "2027-01-15",
-      status: "active",
-    },
-    { ...makeBet(randomUUID(), outcome.id), status: "testing" },
-  ],
+const removed = removeGoal(model, goal.id);
+assert.equal(removed.goals.length, 0);
+assert.equal(removed.outcomes.length, 0);
+assert.equal(removed.bets[0].outcomeId, "");
+assert.equal(removed.bets[0].approval, "draft");
+assert(roadmapSchema.safeParse(removed).success);
+assert.equal(removeProblem(model, problem.id).bets[0].problemId, "");
+assert(roadmapSchema.safeParse(removeOutcome(model, outcome.id)).success);
+assert.equal(timelineGroups(example).groups[nextWeek()].length, 2);
+assert.equal(timelineGroups(example).unscheduled.length, 1);
+const legacy = {
+  version: 1,
+  title: "Old draft",
+  context: "",
+  outcomes: [],
+  problems: [],
+  bets: [],
+  ideas: [],
 };
-const groups = timelineGroups(plan);
-assert.deepEqual(Object.keys(groups.groups), ["2027-01", "2027-02"]);
-assert.equal(groups.groups["2027-02"].length, 1);
-assert.equal(groups.unscheduled.length, 1);
+assert.equal(roadmapSchema.parse(legacy).goals.length, 0);
 console.log(
-  "PASS: blank/demo model, draft defaults, relationship invariants, date and length validation, deletion, timeline filtering.",
+  "PASS: goal gap, driver and feature impact, decision gating, cut exclusion, view-link redaction, weekly agent brief, linking, validation, deletion and legacy default support.",
 );

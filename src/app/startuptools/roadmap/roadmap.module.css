@@ -532,3 +532,158 @@
     margin-top: 8pt;
   }
 }
+.math {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  align-items: center;
+  border-left: 3px solid var(--purple);
+  background: #f0eaf8;
+  padding: 12px 15px;
+  margin: 10px 0;
+  color: var(--ink);
+}
+.math strong {
+  font-size: 20px;
+}
+.math p {
+  font-size: 13px;
+  color: var(--muted);
+  flex-basis: 100%;
+  margin: 0;
+}
+.estimate {
+  color: #4b278a;
+  font-size: 13px;
+  font-weight: 600;
+}
+.cutBadge {
+  color: #8d322a;
+  background: #f7e5e0;
+}
+.root .sectionhead .mono {
+  display: block;
+  margin-bottom: 7px;
+}
+.root .sectionhead h2 {
+  font-size: 34px;
+}
+.root .overviewRow .estimate {
+  margin: 8px 0;
+}
+.root .summary .stats {
+  margin-top: 10px;
+}
+.root .tab {
+  font-size: 11px;
+}
+.root .card .buttons {
+  margin-top: 8px;
+}
+@media (max-width: 640px) {
+  .root .sectionhead h2 {
+    font-size: 28px;
+  }
+}
+@media print {
+  .printDoc .printGoalHeader,
+  .printDoc .printDriverHeader {
+    break-inside: avoid;
+  }
+  .printDoc .printDriver {
+    border-top: 1px solid #bbb;
+    padding: 8px 0;
+    break-inside: auto;
+  }
+  .printDoc .printBet {
+    break-inside: avoid;
+  }
+  .printDoc .printGoalHeader dl,
+  .printDoc .printDriverHeader dl,
+  .printDoc .printBet dl {
+    break-inside: avoid;
+  }
+  .printDoc h2,
+  .printDoc h3 {
+    break-after: avoid;
+  }
+  .printDoc .printBet h3 {
+    font-size: 14pt;
+  }
+}
+.compactFeature {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  margin: 9px 0;
+  background: #faf8f3;
+}
+.compactFeature h3 {
+  font-size: 25px;
+  margin: 8px 0 3px;
+}
+.compactFeature .sub {
+  overflow-wrap: anywhere;
+}
+.compactFeature .estimate {
+  font-size: 15px;
+}
+.compactFeature .buttons {
+  justify-content: flex-end;
+}
+@media (max-width: 700px) {
+  .compactFeature {
+    grid-template-columns: 1fr;
+    gap: 5px;
+  }
+  .compactFeature .buttons {
+    justify-content: flex-start;
+  }
+}
+@media print {
+  .printDoc .printHeader,
+  .printDoc .printGoalHeader,
+  .printDoc .printDriverHeader,
+  .printDoc .printDriver,
+  .printDoc .printBet,
+  .printDoc article,
+  .printDoc section {
+    break-inside: auto !important;
+    break-before: auto !important;
+    break-after: auto !important;
+  }
+  .printDoc dl,
+  .printDoc .printGoalHeader dl,
+  .printDoc .printDriverHeader dl,
+  .printDoc .printBet dl {
+    display: block !important;
+    break-inside: auto !important;
+  }
+  .printDoc .printPair {
+    display: flex;
+    align-items: start;
+    gap: 10pt;
+    margin: 2pt 0;
+    break-inside: avoid;
+  }
+  .printDoc .printPair dt {
+    flex: 0 0 1.2in;
+    min-width: 0;
+  }
+  .printDoc .printPair dd {
+    flex: 1;
+    min-width: 0;
+  }
+  .printDoc h2,
+  .printDoc h3 {
+    break-after: avoid !important;
+  }
+}
+@media print {
+  .printDoc .printBet {
+    break-inside: avoid !important;
+  }
+}

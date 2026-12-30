@@ -1,17 +1,26 @@
-# KYX outcome-led product roadmap
+# KYX startup product roadmap
 
-Entry point: `/startuptools/roadmap`, linked from the Startup Tools page and footer. The method follows an outcome-led structure (outcomes, problems, hypotheses/bets, idea inbox, timeline, review dates, and explicit human approval), generalized for founders. The optional teaching example is based on Swell’s real outcome-led product strategy, with clearly invented metrics, illustrative evidence and targets. It is not a current roadmap, forecast or company performance report; no live data is seeded.
+Entry point: `/startuptools/roadmap`, linked from Startup Tools and the footer. Designed for startups with agentic execution, rather than long-range feature commitments.
 
-## Using the tool
+## Method
 
-- Draft in the browser without an account; the unsaved scratch roadmap is stored only in that browser. Choose **Save living copy** to store it on KYX. No server record is created merely by opening the page.
-- The view link is an unlisted read capability; the edit link contains a separate random edit capability. Keep the latter private. Anyone holding the view link can read the roadmap; anyone holding the edit link can change or delete it. Do not place confidential secrets in a roadmap. The server stores only a hash of the edit capability. Both link parts are URL fragments (not sent as a path or query string).
-- Autosave uses a 1.1-second debounce. A clean open copy refreshes every eight seconds. Updates use an atomic revision condition, so simultaneous edits cannot silently overwrite each other. If a conflict occurs, the local draft stays intact: export it, save a separate copy, or explicitly load the current revision. This is near-live shared editing, not character-level collaborative text editing.
-- **Export PDF** opens the browser's print dialog with a print-specific version showing all outcomes, problems, bets and ideas (not only the active tab). Choose Save as PDF. Edit/view links are deliberately not included in the report.
-- The tool records AI scope, human review and evidence; it does not run AI jobs, integrate with private company data or deploy anything.
+1. Enter real company goals (OKRs, EOS, or another framework) in revenue/customer units with a baseline forecast, target, and deadline. For revenue goals, optionally enter the revenue per active customer in the same measurement period to work backwards from the gap.
+2. Define business drivers (acquisition, conversion, retention, monetization, etc.) and the amount each must increase or decrease. An optional explicit conversion into the company goal expresses the expected contribution per unit; state the assumptions. No automatic addition of overlapping estimates.
+3. Paste the feature list into planning and challenge every candidate: which driver will it nudge, by how much, why, with what confidence, and how will you know? Keep only credible quantified bets. Cut or defer the others. Problems and evidence are optional supporting notes, not a required planning layer.
+4. The selected roadmap is a separate presentation view for investors and teams, not a duplicate ticket list. The stable goal can have a long time horizon; assign the selected feature bets to a rolling weekly execution queue and revisit them as evidence changes.
+5. Copy or download a weekly Markdown agent execution brief containing goal, driver, hypothesis, estimated lift, success signal, owner, agent scope, human decisions and evidence review date. It is intentionally transportable into agent tools; the KYX tool itself does not launch agents or authorize production changes.
+
+The teaching example uses recognizable Swell product directions with explicitly invented business goals, revenue, customer counts, targets, confidence, estimated lift and execution dates. It is not reporting Swell actuals or commitments. No live company data is seeded.
+
+## Persistence, sharing and export
+
+- Draft in the browser without an account. Unsaved scratch data stays in that browser. **Save living copy** stores it on KYX only after explicit action.
+- The unique view link is an unlisted read capability exposing the selected roadmap: goals, linked drivers, kept bets and weekly schedule. It excludes cut/draft feature ideas, private investigation notes, detailed agent scope and human-review notes. The separate edit capability grants full planning access, changes and deletion. Keep edit links private and do not store confidential secrets. Edit capabilities are hashed server-side; both link parts are URL fragments.
+- Autosave uses a 1.1-second debounce. A clean open copy refreshes every eight seconds. Atomic revisions prevent silent overwrites; on conflict preserve unsaved work and offer a separate copy, PDF, or explicit reload. This is near-live editing, not character-level coauthoring.
+- **Export PDF** opens a print-specific document of the selected roadmap, not scratch/cut ideas. Edit and view links are excluded. Use the weekly Markdown brief for agent work.
 
 ## Storage and rollout
 
-The isolated `PRODUCT_ROADMAP` and `PRODUCT_ROADMAP_LIMIT` partition keys use the existing SST-linked Gallery DynamoDB table and no new paid service or resource. The API caps each submission at 120 KB and caps anonymous new copies globally and per client per UTC day. It returns no-store responses, validates fields and relationships, never enumerates roadmaps, and conditionally writes or deletes only with the edit capability and matching revision. Capability access is not account-level authorization. Production credentials/table are not used in local tests.
+Isolated `PRODUCT_ROADMAP` and `PRODUCT_ROADMAP_LIMIT` partition keys use the existing SST-linked Gallery DynamoDB table. No new paid service or resource. POST requests have a 120 KB limit; new anonymous copies have global/per-client daily caps. No list endpoint; no-store responses; capability/revision-gated writes/deletes; legacy draft defaults are parsed on read. Review privacy disclosures before public launch and verify CDN behavior in dev. For production-scale collaboration, consider account authorization, capability rotation, rate controls and revision history.
 
-Run `npm run test:roadmap`, `npm run test:louies`, and `npx tsc --noEmit`. Before production deployment, use the existing dev stage to verify a synthetic create/read, view-only permissions, cross-browser autosave, version collision, PDF and delete. No additional infrastructure migration is needed. Before public launch, review whether privacy disclosures cover voluntary roadmap storage and retention/deletion, and ensure the site's existing CDN does not cache the POST endpoint. Do not include live metrics, customer data or other private company content in the teaching example. For heavily used/shared workspaces, future improvements could include verified accounts, capability rotation, per-document rate controls and revision history.
+Run `npm run test:roadmap`, `npm run test:louies`, and `npx tsc --noEmit`. Before launch, smoke-test dev synthetic create/read, view-only redaction, stale revision handling, weekly brief, PDF and deletion. No migration beyond existing linked storage.

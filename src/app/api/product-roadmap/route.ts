@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { roadmapSchema } from "@/lib/productRoadmap";
+import { roadmapSchema, publicRoadmap } from "@/lib/productRoadmap";
 import {
   allowCreate,
   canEdit,
@@ -117,7 +117,10 @@ export async function POST(request: Request) {
       );
     if (body.action === "read")
       return respond({
-        roadmap: record.roadmap,
+        roadmap:
+          body.editKey && canEdit(record, body.editKey)
+            ? roadmapSchema.parse(record.roadmap)
+            : publicRoadmap(roadmapSchema.parse(record.roadmap)),
         revision: record.revision,
         updatedAt: record.updatedAt,
         canEdit: !!body.editKey && canEdit(record, body.editKey),

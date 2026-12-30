@@ -29,8 +29,8 @@ export default function StartupToolsPage() {
       <section className="border-b border-[#16130f]">
         <Container className="py-12">
           <Eyebrow>KYX Field Manual · Free tool</Eyebrow>
-          <SerifHeading as="h2" className="mt-3 text-[38px] leading-none">Build what matters.</SerifHeading>
-          <p className="mt-3 max-w-[650px] text-[15px] leading-[1.6] text-[#4a443a]">Create an outcome-led product roadmap for the age of AI. Edit your strategy, save a living copy with a shareable link, or export to PDF.</p>
+          <SerifHeading as="h2" className="mt-3 text-[38px] leading-none">Build what moves the business.</SerifHeading>
+          <p className="mt-3 max-w-[650px] text-[15px] leading-[1.6] text-[#4a443a]">Turn revenue and customer goals into deliberate feature bets and weekly agent-ready work. Save a living roadmap, share the selected bets, or export to PDF.</p>
           <TextLink href="/startuptools/roadmap" className="mt-5 inline-block">Open the product roadmap tool</TextLink>
         </Container>
       </section>

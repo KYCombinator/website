@@ -4,24 +4,28 @@ import type { ReactNode } from "react";
 import {
   blankRoadmap,
   exampleRoadmap,
+  makeGoal,
   makeOutcome,
-  makeProblem,
   makeBet,
-  makeIdea,
+  removeGoal,
   removeOutcome,
-  removeProblem,
   roadmapSchema,
   statusLabels,
-  statuses,
+  goalGap,
+  customerGap,
+  driverNeed,
+  numberValue,
+  getGoal,
+  getDriver,
+  impact,
+  decisionReady,
+  keptBets,
   timelineGroups,
+  weekOf,
+  nextWeek,
+  agentBrief,
 } from "@/lib/productRoadmap";
-import type {
-  Roadmap,
-  Outcome,
-  Problem,
-  Bet,
-  Idea,
-} from "@/lib/productRoadmap";
+import type { Roadmap, Goal, Outcome, Bet } from "@/lib/productRoadmap";
 import s from "./roadmap.module.css";
 
 type Live = {
@@ -31,7 +35,7 @@ type Live = {
   updatedAt: string;
   canEdit: boolean;
 };
-type Mode = "overview" | "strategy" | "timeline" | "ideas" | "method";
+type Mode = "overview" | "strategy" | "timeline" | "method";
 const endpoint = "/api/product-roadmap";
 const localKey = "kyx.product-roadmap.local.v1";
 const validToken = (v: string | null): v is string =>
@@ -167,13 +171,53 @@ function Approval({ value }: { value: "draft" | "approved" }) {
 }
 function ListField({ label, value }: { label: string; value?: string }) {
   return value ? (
-    <>
+    <div className={s.printPair}>
       <dt>{label}</dt>
       <dd>{value}</dd>
-    </>
+    </div>
   ) : null;
 }
+function formatNumber(n: number) {
+  return n.toLocaleString("en-US", { maximumFractionDigits: 2 });
+}
+function goalAmount(g: Goal, n: number) {
+  return g.kind === "revenue" && /\$|usd/i.test(g.metric)
+    ? `$${formatNumber(n)}`
+    : formatNumber(n);
+}
+function displayImpact(doc: Roadmap, b: Bet) {
+  const g = getGoal(doc, b),
+    estimate = impact(doc, b);
+  return g && estimate !== null
+    ? `${goalAmount(g, estimate)} estimated ${g.metric || "goal contribution"}`
+    : "Goal contribution not quantified";
+}
+function liftLabel(doc: Roadmap, b: Bet) {
+  const d = getDriver(doc, b);
+  return d && b.estimatedLift
+    ? `${d.direction === "decrease" ? "Reduce by" : "Increase by"} ${b.estimatedLift} ${d.unit}`
+    : "Estimate not set";
+}
+function GoalMath({ goal }: { goal: Goal }) {
+  const gap = goalGap(goal),
+    customers = customerGap(goal);
+  return gap === null ? null : (
+    <div className={s.math}>
+      <span className={s.mono}>Gap to target</span>
+      <strong>
+        {gap > 0 ? goalAmount(goal, gap) : "Target reached in baseline"}
+      </strong>
+      {customers !== null && gap > 0 && (
+        <p>
+          {formatNumber(customers)} additional active customers at the entered
+          revenue per customer. Same metric and period; not a revenue forecast.
+        </p>
+      )}
+    </div>
+  );
+}
 function PrintDoc({ doc }: { doc: Roadmap }) {
+  const kept = keptBets(doc);
   return (
     <div className={`${s.printOnly} ${s.printDoc}`}>
       <div className={s.printHeader}>
@@ -181,90 +225,104 @@ function PrintDoc({ doc }: { doc: Roadmap }) {
         <h1 className={s.title}>{doc.title || "Product roadmap"}</h1>
         {doc.context && <p className={s.printSub}>{doc.context}</p>}
         <small>
-          {doc.outcomes.length} outcomes · {doc.problems.length} problems ·{" "}
-          {doc.bets.length} bets · {doc.ideas.length} ideas
+          Company goals · revenue/customer drivers · current selected feature
+          bets
         </small>
       </div>
-      {doc.outcomes.map((o, i) => (
-        <section key={o.id}>
-          <h2>
-            {String(i + 1).padStart(2, "0")} / {o.title || "Untitled outcome"}
-          </h2>
-          <small>{o.approval === "approved" ? "Approved" : "Draft"}</small>
-          <dl>
-            <ListField label="What should change" value={o.description} />
-            <ListField label="Metric" value={o.metric} />
-            <ListField label="Baseline" value={o.baseline} />
-            <ListField label="Target" value={o.target} />
-          </dl>
-          {doc.problems
-            .filter((p) => p.outcomeId === o.id)
-            .map((p) => (
-              <article key={p.id}>
-                <h3>Problem: {p.title || "Untitled"}</h3>
-                <small>{p.status.replace("_", " ")}</small>
-                <dl>
-                  <ListField label="Context" value={p.context} />
-                  <ListField label="Evidence" value={p.evidence} />
-                  <ListField label="Next check" value={p.nextCheck} />
-                </dl>
-              </article>
-            ))}
-          {doc.bets
-            .filter((b) => b.outcomeId === o.id)
-            .map((b) => (
-              <article key={b.id}>
-                <h3>Bet: {b.title || "Untitled"}</h3>
-                <small>
-                  {statusLabels[b.status]} · {b.approval} ·{" "}
-                  {b.confidence || "No"} confidence
-                </small>
-                <dl>
-                  <ListField
-                    label="Problem"
-                    value={
-                      doc.problems.find((p) => p.id === b.problemId)?.title
-                    }
-                  />
-                  <ListField label="Hypothesis" value={b.hypothesis} />
-                  <ListField label="Success signal" value={b.successSignal} />
-                  <ListField label="AI scope" value={b.aiScope} />
-                  <ListField label="Human decision" value={b.humanDecision} />
-                  <ListField label="Owner" value={b.owner} />
-                  <ListField label="Delivery target" value={b.targetDate} />
-                  <ListField label="Review date" value={b.reviewDate} />
-                  <ListField
-                    label="Findings / next decision"
-                    value={b.findings}
-                  />
-                </dl>
-              </article>
+      {doc.goals.map((g) => (
+        <section key={g.id}>
+          <div className={s.printGoalHeader}>
+            <h2>{g.title || "Untitled goal"}</h2>
+            <small>
+              {g.framework} · {g.metric} {g.deadline ? `by ${g.deadline}` : ""}
+            </small>
+            <dl>
+              <ListField
+                label="Baseline / forecast"
+                value={
+                  numberValue(g.baseline) !== null
+                    ? goalAmount(g, numberValue(g.baseline)!)
+                    : g.baseline
+                }
+              />
+              <ListField
+                label="Target"
+                value={
+                  numberValue(g.target) !== null
+                    ? goalAmount(g, numberValue(g.target)!)
+                    : g.target
+                }
+              />
+              <ListField label="Revenue logic" value={g.why} />
+            </dl>
+          </div>
+          {doc.outcomes
+            .filter((d) => d.goalId === g.id)
+            .map((d) => (
+              <div key={d.id} className={s.printDriver}>
+                <div className={s.printDriverHeader}>
+                  <h3>{d.title || "Untitled driver"}</h3>
+                  <dl>
+                    <ListField label="Measure" value={d.metric} />
+                    <ListField
+                      label="Baseline → target"
+                      value={`${d.baseline || "Not set"} → ${d.target || "Not set"} ${d.unit}`}
+                    />
+                    <ListField
+                      label="Goal contribution"
+                      value={
+                        d.valuePerUnit
+                          ? `${numberValue(d.valuePerUnit) !== null ? goalAmount(g, numberValue(d.valuePerUnit)!) : d.valuePerUnit} per unit; ${d.mathNote}`
+                          : d.mathNote
+                      }
+                    />
+                  </dl>
+                </div>
+                {kept
+                  .filter((b) => b.outcomeId === d.id)
+                  .map((b) => (
+                    <article key={b.id} className={s.printBet}>
+                      <h3>{b.title}</h3>
+                      <small>
+                        {statusLabels[b.status]} ·{" "}
+                        {b.targetDate
+                          ? `Week of ${b.targetDate}`
+                          : "Week not assigned"}{" "}
+                        · {b.confidence} confidence
+                      </small>
+                      <dl>
+                        <ListField
+                          label="Estimated lift"
+                          value={liftLabel(doc, b)}
+                        />
+                        <ListField
+                          label="Goal impact"
+                          value={displayImpact(doc, b)}
+                        />
+                        <ListField
+                          label="Why it matters"
+                          value={b.hypothesis}
+                        />
+                        <ListField
+                          label="Success signal"
+                          value={b.successSignal}
+                        />
+                      </dl>
+                    </article>
+                  ))}
+              </div>
             ))}
         </section>
       ))}
-      {doc.ideas.length > 0 && (
-        <section>
-          <h2>Idea inbox</h2>
-          {doc.ideas.map((i) => (
-            <article key={i.id}>
-              <h3>{i.title || "Untitled idea"}</h3>
-              <small>
-                {doc.outcomes.find((o) => o.id === i.outcomeId)?.title ||
-                  "Unassigned"}
-              </small>
-              <p>{i.notes}</p>
-            </article>
-          ))}
-        </section>
-      )}
+      {!kept.length && <p>No feature bets have been selected yet.</p>}
       <p className={s.printSub}>
-        A living roadmap is a set of choices, not a ticket queue. Dates are
-        targets, not promises. Drafts are not commitments.
+        Estimates are hypotheses, not guarantees. Do not add overlapping feature
+        estimates together. The company goal persists while the execution
+        roadmap changes week to week.
       </p>
     </div>
   );
 }
-
 export default function RoadmapEditor() {
   const [doc, setDoc] = useState<Roadmap>(blankRoadmap),
     [live, setLive] = useState<Live | null>(null),
@@ -551,6 +609,7 @@ export default function RoadmapEditor() {
     if (
       (dirtyRef.current ||
         docRef.current.title !== "Untitled product roadmap" ||
+        docRef.current.goals.length ||
         docRef.current.outcomes.length ||
         docRef.current.bets.length ||
         docRef.current.ideas.length ||
@@ -567,6 +626,7 @@ export default function RoadmapEditor() {
     install(next, null);
     setShare(false);
     setMode("strategy");
+    setExpandedFeature(null);
     try {
       localStorage.setItem(localKey, JSON.stringify(next));
     } catch {}
@@ -585,222 +645,399 @@ export default function RoadmapEditor() {
       setCopyMessage("Select and copy the link from the field below.");
     }
   }
-  const updOutcome = (id: string, patch: Partial<Outcome>) =>
+  const [bulk, setBulk] = useState(""),
+    [filter, setFilter] = useState<"all" | "candidate" | "kept" | "cut">("all"),
+    [week, setWeek] = useState(() => weekOf()),
+    [notice, setNotice] = useState(""),
+    [expandedFeature, setExpandedFeature] = useState<string | null>(null);
+  useEffect(() => {
+    if (doc.bets.some((b) => b.targetDate === nextWeek())) setWeek(nextWeek());
+  }, [doc.title]);
+  const upGoal = (id: string, patch: Partial<Goal>) =>
     change((d) => ({
       ...d,
-      outcomes: d.outcomes.map((x) => (x.id === id ? { ...x, ...patch } : x)),
+      goals: d.goals.map((g) => (g.id === id ? { ...g, ...patch } : g)),
     }));
-  const updProblem = (id: string, patch: Partial<Problem>) =>
+  const upDriver = (id: string, patch: Partial<Outcome>) =>
     change((d) => ({
       ...d,
-      problems: d.problems.map((x) => (x.id === id ? { ...x, ...patch } : x)),
+      outcomes: d.outcomes.map((o) => (o.id === id ? { ...o, ...patch } : o)),
     }));
-  const updBet = (id: string, patch: Partial<Bet>) =>
+  const upBet = (id: string, patch: Partial<Bet>) =>
     change((d) => ({
       ...d,
-      bets: d.bets.map((x) => (x.id === id ? { ...x, ...patch } : x)),
+      bets: d.bets.map((b) => {
+        if (b.id !== id) return b;
+        const decisionChanged = [
+          "title",
+          "hypothesis",
+          "estimatedLift",
+          "confidence",
+          "successSignal",
+        ].some((key) => Object.prototype.hasOwnProperty.call(patch, key));
+        return {
+          ...b,
+          ...(decisionChanged &&
+          b.approval === "approved" &&
+          patch.approval === undefined
+            ? { approval: "draft" as const, status: "considering" as const }
+            : {}),
+          ...patch,
+        };
+      }),
     }));
-  const updIdea = (id: string, patch: Partial<Idea>) =>
+  const addGoal = () =>
     change((d) => ({
       ...d,
-      ideas: d.ideas.map((x) => (x.id === id ? { ...x, ...patch } : x)),
+      goals: [...d.goals, makeGoal(crypto.randomUUID())],
     }));
-  const addOutcome = () =>
+  const addDriver = (goalId: string) =>
     change((d) => ({
       ...d,
-      outcomes: [...d.outcomes, makeOutcome(crypto.randomUUID())],
+      outcomes: [...d.outcomes, makeOutcome(crypto.randomUUID(), goalId)],
     }));
-  const addProblem = (o: string) =>
+  const addBet = () => {
+    const id = crypto.randomUUID();
+    change((d) => ({ ...d, bets: [...d.bets, makeBet(id)] }));
+    setFilter("all");
+    setExpandedFeature(id);
+  };
+  function bulkAdd() {
+    const titles = bulk
+      .split(/\r?\n/)
+      .map((v) => v.trim().replace(/^[-•]\s*/, ""))
+      .filter(Boolean)
+      .slice(0, 150 - doc.bets.length);
+    if (!titles.length) return;
     change((d) => ({
       ...d,
-      problems: [...d.problems, makeProblem(crypto.randomUUID(), o)],
-    }));
-  const addBet = (o: string, p = "") =>
-    change((d) => ({
-      ...d,
-      bets: [...d.bets, makeBet(crypto.randomUUID(), o, p)],
-    }));
-  function promote(i: Idea) {
-    if (!i.outcomeId) {
-      setError("Choose an outcome for this idea before promoting it.");
-      return;
-    }
-    if (
-      !confirm(
-        "Promote this idea to a draft bet? It will not be an approved commitment.",
-      )
-    )
-      return;
-    change((d) => ({
-      ...d,
-      ideas: d.ideas.filter((x) => x.id !== i.id),
       bets: [
         ...d.bets,
-        {
-          ...makeBet(crypto.randomUUID(), i.outcomeId),
-          title: i.title,
-          hypothesis: i.notes,
-        },
+        ...titles.map((title) => ({
+          ...makeBet(crypto.randomUUID()),
+          title: title.slice(0, 300),
+        })),
       ],
     }));
-    setMode("strategy");
-    setError("");
+    setBulk("");
+    setFilter("all");
   }
-  function betEditor(b: Bet) {
+  function keep(b: Bet, status: "active" | "testing" = "active") {
+    if (!decisionReady(doc, b)) {
+      setNotice(
+        "Before keeping a feature, connect it to a measurable company goal and driver with targets and revenue logic. Add the causal hypothesis, a positive estimated lift, confidence, and a success signal.",
+      );
+      return;
+    }
+    upBet(b.id, { approval: "approved", status, cutReason: "" });
+    setExpandedFeature(null);
+    setNotice("");
+  }
+  function cut(b: Bet) {
+    upBet(b.id, { status: "cut", approval: "draft", targetDate: "" });
+    setExpandedFeature(b.id);
+    setNotice(
+      "Cut from the roadmap. Retain the reason so you can revisit the decision if the goal changes.",
+    );
+  }
+  function setDriver(b: Bet, value: string) {
+    upBet(b.id, {
+      outcomeId: value,
+      problemId: "",
+      approval: "draft",
+      status: b.status === "cut" ? "cut" : "considering",
+    });
+  }
+  function exportAgent() {
+    const text = agentBrief(doc, week);
+    const blob = new Blob([text], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `KYX-execution-${week}.md`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  async function copyAgent() {
+    try {
+      await navigator.clipboard.writeText(agentBrief(doc, week));
+      setNotice("Agent execution brief copied.");
+    } catch {
+      setNotice("Copy is unavailable here. Use Download brief instead.");
+    }
+  }
+  const kept = keptBets(doc),
+    pending = doc.bets.filter(
+      (b) => b.status !== "cut" && !kept.some((k) => k.id === b.id),
+    ),
+    cuts = doc.bets.filter((b) => b.status === "cut"),
+    weekly = kept.filter(
+      (b) => b.targetDate === week && b.status !== "complete",
+    ),
+    unscheduled = kept.filter((b) => !b.targetDate && b.status !== "complete");
+  const driverOptions = [
+    { value: "", label: "No credible driver yet" },
+    ...doc.outcomes
+      .filter((o) => o.goalId && doc.goals.some((g) => g.id === o.goalId))
+      .map((o) => ({
+        value: o.id,
+        label: `${o.title || "Untitled driver"} (${doc.goals.find((g) => g.id === o.goalId)?.title || "Goal"})`,
+      })),
+  ];
+  function featureRow(b: Bet) {
+    const d = getDriver(doc, b),
+      g = getGoal(doc, b),
+      estimate = impact(doc, b),
+      isKept = kept.some((k) => k.id === b.id);
+    if (expandedFeature !== b.id)
+      return (
+        <article key={b.id} className={s.compactFeature}>
+          <div>
+            <span
+              className={`${s.badge} ${isKept ? s.approved : b.status === "cut" ? s.cutBadge : s.draft}`}
+            >
+              {b.status === "cut"
+                ? "Cut"
+                : isKept
+                  ? statusLabels[b.status]
+                  : "Needs decision"}
+            </span>
+            <h3>{b.title || "Untitled feature"}</h3>
+            <p className={s.sub}>
+              {d?.title || "No business driver linked"}
+              {b.status === "cut" && b.cutReason ? ` · ${b.cutReason}` : ""}
+            </p>
+          </div>
+          <div>
+            <p className={s.estimate}>
+              {estimate !== null && g
+                ? `${goalAmount(g, estimate)} estimated impact`
+                : "Impact not quantified"}
+            </p>
+            {d && b.estimatedLift && (
+              <p className={s.sub}>
+                {liftLabel(doc, b)} · {b.confidence || "Confidence not set"}
+              </p>
+            )}
+          </div>
+          <div className={s.buttons}>
+            <Btn onClick={() => setExpandedFeature(b.id)}>
+              {isKept || b.status === "cut" ? "Edit" : "Review"}
+            </Btn>
+            {b.status !== "cut" && !isKept && (
+              <Btn danger onClick={() => cut(b)}>
+                Cut
+              </Btn>
+            )}
+          </div>
+        </article>
+      );
     return (
-      <article key={b.id} className={s.nested}>
+      <article key={b.id} className={s.card}>
         <div className={s.row}>
           <div className={s.buttons}>
-            <span className={s.mono}>Bet</span>
-            <Approval value={b.approval} />
-            <span className={s.badge}>{statusLabels[b.status]}</span>
+            <span
+              className={`${s.badge} ${isKept ? s.approved : b.status === "cut" ? s.cutBadge : s.draft}`}
+            >
+              {b.status === "cut"
+                ? "Cut"
+                : isKept
+                  ? statusLabels[b.status]
+                  : "Needs decision"}
+            </span>
+            {estimate !== null && g && (
+              <span className={s.estimate}>
+                {goalAmount(g, estimate)} estimated impact
+              </span>
+            )}
           </div>
-          {!readonly && (
+          <div className={s.buttons}>
+            <Btn onClick={() => setExpandedFeature(null)}>Collapse</Btn>
             <Btn
               danger
               onClick={() => {
-                if (confirm("Remove this bet?"))
-                  change((d) => ({
-                    ...d,
-                    bets: d.bets.filter((x) => x.id !== b.id),
+                if (confirm("Remove this feature entirely?"))
+                  change((v) => ({
+                    ...v,
+                    bets: v.bets.filter((x) => x.id !== b.id),
                   }));
               }}
             >
               Remove
             </Btn>
-          )}
+          </div>
         </div>
         <div className={s.stack}>
           <Field
-            label="Bet name"
+            label="Feature or experiment"
             value={b.title}
-            onChange={(v) => updBet(b.id, { title: v })}
-            readonly={readonly}
-            placeholder="What might move this outcome?"
+            onChange={(v) => upBet(b.id, { title: v })}
+            placeholder="What would you build?"
           />
-          <Field
-            label="Hypothesis · why this could work"
-            area
-            max={3000}
-            value={b.hypothesis}
-            onChange={(v) => updBet(b.id, { hypothesis: v })}
-            readonly={readonly}
-          />
-          <Field
-            label="Success signal · what evidence would change our mind?"
-            area
-            max={3000}
-            value={b.successSignal}
-            onChange={(v) => updBet(b.id, { successSignal: v })}
-            readonly={readonly}
-          />
-          <div className={s.grid3}>
-            <Select
-              label="Work status"
-              value={b.status}
-              options={statuses.map((v) => ({
-                value: v,
-                label: statusLabels[v],
-              }))}
-              onChange={(v) => updBet(b.id, { status: v as Bet["status"] })}
-              readonly={readonly}
-            />
-            <Select
-              label="Approval"
-              value={b.approval}
-              options={[
-                { value: "draft", label: "Draft proposal" },
-                { value: "approved", label: "Approved by a human" },
-              ]}
-              onChange={(v) => updBet(b.id, { approval: v as Bet["approval"] })}
-              readonly={readonly}
-            />
-            <Select
-              label="Confidence"
-              value={b.confidence}
-              options={["", "low", "medium", "high"].map((v) => ({
-                value: v,
-                label: v || "Not set",
-              }))}
-              onChange={(v) =>
-                updBet(b.id, { confidence: v as Bet["confidence"] })
-              }
-              readonly={readonly}
-            />
-          </div>
-          <div className={s.grid3}>
-            <Field
-              label="Owner"
-              value={b.owner}
-              onChange={(v) => updBet(b.id, { owner: v })}
-              readonly={readonly}
-            />
-            <Field
-              label="Delivery target"
-              type="date"
-              value={b.targetDate}
-              onChange={(v) => updBet(b.id, { targetDate: v })}
-              readonly={readonly}
-            />
-            <Field
-              label="Evidence review date"
-              type="date"
-              value={b.reviewDate}
-              onChange={(v) => updBet(b.id, { reviewDate: v })}
-              readonly={readonly}
-            />
-          </div>
           <Select
-            label="Related problem (optional)"
-            value={b.problemId}
-            options={[
-              { value: "", label: "No problem linked" },
-              ...doc.problems
-                .filter((p) => p.outcomeId === b.outcomeId)
-                .map((p) => ({
-                  value: p.id,
-                  label: p.title || "Untitled problem",
-                })),
-            ]}
-            onChange={(v) => updBet(b.id, { problemId: v })}
-            readonly={readonly}
+            label="Which business driver would this move?"
+            value={b.outcomeId}
+            options={driverOptions}
+            onChange={(v) => setDriver(b, v)}
           />
+          {b.status === "cut" ? (
+            <Field
+              label="Why are we cutting this?"
+              area
+              max={3000}
+              value={b.cutReason}
+              onChange={(v) => upBet(b.id, { cutReason: v })}
+              placeholder="No credible revenue or customer impact…"
+            />
+          ) : (
+            <>
+              <Field
+                label="What is the causal link?"
+                value={b.hypothesis}
+                onChange={(v) => upBet(b.id, { hypothesis: v })}
+                area
+                max={3000}
+                placeholder="If we build this, then this driver will move because…"
+              />
+              <div className={s.grid2}>
+                <Field
+                  label={`Expected lift${d?.unit ? ` (${d.direction === "decrease" ? "reduce" : "increase"} by ${d.unit})` : ""}`}
+                  value={b.estimatedLift}
+                  onChange={(v) => upBet(b.id, { estimatedLift: v })}
+                  placeholder="e.g. 150"
+                />
+                <Select
+                  label="How confident are you?"
+                  value={b.confidence}
+                  options={["", "low", "medium", "high"].map((v) => ({
+                    value: v,
+                    label: v || "Not estimated",
+                  }))}
+                  onChange={(v) =>
+                    upBet(b.id, { confidence: v as Bet["confidence"] })
+                  }
+                />
+              </div>
+              <Field
+                label="How will we know?"
+                area
+                max={3000}
+                value={b.successSignal}
+                onChange={(v) => upBet(b.id, { successSignal: v })}
+                placeholder="A measurable success signal, not a completed ticket."
+              />
+              {d && g && (
+                <p className={s.sub}>
+                  {displayImpact(doc, b)} · {g.title || "Company goal"}. One-bet
+                  estimate; do not sum overlapping effects.
+                </p>
+              )}
+            </>
+          )}
         </div>
-        <details className={s.details}>
-          <summary>AI execution & learning</summary>
-          <div className={s.grid2}>
-            <Field
-              label="How far can AI take this?"
-              area
-              max={3000}
-              value={b.aiScope}
-              onChange={(v) => updBet(b.id, { aiScope: v })}
-              readonly={readonly}
-              placeholder="Research, implementation, instrumentation, testing, analysis…"
-            />
-            <Field
-              label="What still needs human judgment?"
-              area
-              max={3000}
-              value={b.humanDecision}
-              onChange={(v) => updBet(b.id, { humanDecision: v })}
-              readonly={readonly}
-              placeholder="Decisions, customer context, approved copy, review…"
-            />
-          </div>
-          <Field
-            label="Findings and next decision"
-            area
-            max={3000}
-            value={b.findings}
-            onChange={(v) => updBet(b.id, { findings: v })}
-            readonly={readonly}
-          />
-        </details>
+        {b.status !== "cut" && (
+          <details className={s.details}>
+            <summary>
+              Agent execution details (optional until you schedule it)
+            </summary>
+            <div className={s.stack}>
+              <Field
+                label="What can an agent do?"
+                value={b.aiScope}
+                onChange={(v) => upBet(b.id, { aiScope: v })}
+                area
+                max={3000}
+                placeholder="Research, implement, instrument, test…"
+              />
+              <Field
+                label="What still needs human review?"
+                value={b.humanDecision}
+                onChange={(v) => upBet(b.id, { humanDecision: v })}
+                area
+                max={3000}
+              />
+              <div className={s.grid3}>
+                <Field
+                  label="Assigned agent / owner"
+                  value={b.owner}
+                  onChange={(v) => upBet(b.id, { owner: v })}
+                />
+                <Field
+                  label="Execution week (Monday)"
+                  type="date"
+                  value={b.targetDate}
+                  onChange={(v) =>
+                    upBet(b.id, {
+                      targetDate: v ? weekOf(new Date(v + "T12:00:00")) : "",
+                    })
+                  }
+                />
+                <Field
+                  label="Evidence review date"
+                  type="date"
+                  value={b.reviewDate}
+                  onChange={(v) => upBet(b.id, { reviewDate: v })}
+                />
+              </div>
+              <Field
+                label="Findings / next decision"
+                area
+                max={3000}
+                value={b.findings}
+                onChange={(v) => upBet(b.id, { findings: v })}
+              />
+            </div>
+          </details>
+        )}
+        <div className={s.buttons}>
+          {b.status === "cut" ? (
+            <Btn
+              onClick={() =>
+                upBet(b.id, { status: "considering", approval: "draft" })
+              }
+            >
+              Reconsider
+            </Btn>
+          ) : (
+            <>
+              {!isKept ? (
+                <Btn primary onClick={() => keep(b)}>
+                  Keep this bet
+                </Btn>
+              ) : (
+                <>
+                  <Btn
+                    onClick={() =>
+                      keep(b, b.status === "testing" ? "active" : "testing")
+                    }
+                  >
+                    {b.status === "testing" ? "Back to build" : "Mark testing"}
+                  </Btn>
+                  <Btn onClick={() => upBet(b.id, { status: "complete" })}>
+                    Complete
+                  </Btn>
+                  <Btn
+                    onClick={() =>
+                      upBet(b.id, {
+                        status: "considering",
+                        approval: "draft",
+                        targetDate: "",
+                      })
+                    }
+                  >
+                    Reconsider
+                  </Btn>
+                </>
+              )}
+              <Btn danger onClick={() => cut(b)}>
+                Cut
+              </Btn>
+            </>
+          )}
+        </div>
       </article>
     );
   }
-  const timeline = timelineGroups(doc);
   if (!ready)
     return (
       <main className={s.root}>
@@ -813,11 +1050,11 @@ export default function RoadmapEditor() {
     <main className={s.root}>
       <div className={s.screenOnly}>
         <div className={s.kicker}>KYX / FIELD MANUAL / TOOL 01</div>
-        <h1 className={s.title}>Build what matters.</h1>
+        <h1 className={s.title}>Build what moves the business.</h1>
         <p className={s.lede}>
-          An outcome-led roadmap for teams building in the age of AI. Start with
-          the change you want to see, investigate what’s in the way, and make
-          deliberate bets about how to get there.
+          A startup roadmap for an agentic team. Set the company goal, decide
+          which features can move it, and turn selected bets into a weekly
+          execution plan.
         </p>
         <div className={s.toolbar}>
           <div>
@@ -926,8 +1163,9 @@ export default function RoadmapEditor() {
             </div>
             <p className={s.sub}>
               These are unlisted capability links, not password-protected
-              accounts. Anyone holding a view link can read it. Anyone holding
-              an edit link can change or delete it. Don’t store secrets or share
+              accounts. Anyone holding a view link can read the selected roadmap
+              (not cut ideas or internal execution notes). Anyone holding an
+              edit link can change or delete it. Don’t store secrets or share
               the edit link publicly.
             </p>
             <label className={s.field}>
@@ -972,7 +1210,7 @@ export default function RoadmapEditor() {
                 New blank
               </Btn>
               <Btn disabled={saving} onClick={() => startLocal(true)}>
-                Try example
+                Try Swell example
               </Btn>
             </div>
           </div>
@@ -983,627 +1221,704 @@ export default function RoadmapEditor() {
               onChange={(v) => change((d) => ({ ...d, title: v }))}
               readonly={readonly}
             />
-            <Field
-              label="Product context (optional)"
-              value={doc.context}
-              onChange={(v) => change((d) => ({ ...d, context: v }))}
-              readonly={readonly}
-              area
-              max={3000}
-              placeholder="Who are you serving? What constraints should inform the roadmap?"
-            />
+            {doc.context && readonly ? (
+              <p className={s.readText}>{doc.context}</p>
+            ) : (
+              <Field
+                label="Context (optional)"
+                value={doc.context}
+                area
+                max={3000}
+                onChange={(v) => change((d) => ({ ...d, context: v }))}
+                readonly={readonly}
+              />
+            )}
           </div>
           <div className={s.stats}>
-            {doc.outcomes.length} outcomes · {doc.problems.length} problems ·{" "}
-            {doc.bets.length} bets · {doc.ideas.length} ideas
+            {doc.goals.length} goals · {doc.outcomes.length} drivers ·{" "}
+            {kept.length} selected bets
+            {!readonly && ` · ${pending.length} to decide · ${cuts.length} cut`}
           </div>
         </div>
         <nav className={s.tabs} aria-label="Roadmap views">
-          {(
-            ["overview", "strategy", "timeline", "ideas", "method"] as Mode[]
-          ).map((m) => (
-            <button
-              type="button"
-              key={m}
-              className={`${s.tab} ${mode === m ? s.selected : ""}`}
-              aria-pressed={mode === m}
-              onClick={() => setMode(m)}
-            >
-              {
+          {(["strategy", "overview", "timeline", "method"] as Mode[])
+            .filter((m) => !readonly || m !== "strategy")
+            .map((m) => (
+              <button
+                type="button"
+                className={`${s.tab} ${mode === m ? s.selected : ""}`}
+                key={m}
+                aria-pressed={mode === m}
+                onClick={() => {
+                  setMode(m);
+                  setNotice("");
+                }}
+              >
                 {
-                  overview: "Strategy overview",
-                  strategy: "Planning",
-                  timeline: "Timeline",
-                  ideas: "Idea inbox",
-                  method: "How to use it",
-                }[m]
-              }
-            </button>
-          ))}
-        </nav>
-        {mode === "overview" && (
-          <section className={s.section}>
-            <div className={s.sectionhead}>
-              <div>
-                <h2>Where we're taking the product</h2>
-                <p>
-                  Strategy, problems and bets in one view. Draft proposals
-                  remain visibly separate from approved commitments.
-                </p>
-              </div>
-              {!readonly && (
-                <Btn primary onClick={() => setMode("strategy")}>
-                  Edit plan
-                </Btn>
-              )}
-            </div>
-            {!doc.outcomes.length && (
-              <div className={s.empty}>
-                Add the first measurable outcome in Planning.
-              </div>
-            )}
-            {doc.outcomes.map((o, index) => (
-              <article className={s.card} key={o.id}>
-                <div className={s.row}>
-                  <span className={s.mono}>
-                    Outcome {String(index + 1).padStart(2, "0")}
-                  </span>
-                  <Approval value={o.approval} />
-                </div>
-                <h3 className={s.overviewTitle}>
-                  {o.title || "Untitled outcome"}
-                </h3>
-                {o.description && <p className={s.readText}>{o.description}</p>}
-                <div className={s.metrics}>
-                  {[
-                    ["Measure", o.metric],
-                    ["Baseline", o.baseline],
-                    ["Target", o.target],
-                  ].map(([label, value]) => (
-                    <div key={label}>
-                      <span className={s.mono}>{label}</span>
-                      <p>{value || "Not set"}</p>
-                    </div>
-                  ))}
-                </div>
-                <div className={s.details}>
-                  <h3>Problems</h3>
-                  {doc.problems
-                    .filter((p) => p.outcomeId === o.id)
-                    .map((p) => (
-                      <div className={s.overviewRow} key={p.id}>
-                        <div className={s.row}>
-                          <strong>{p.title || "Untitled problem"}</strong>
-                          <span className={s.badge}>{p.status}</span>
-                        </div>
-                        {p.context && <p className={s.readText}>{p.context}</p>}
-                        {p.evidence && (
-                          <p className={s.sub}>Evidence: {p.evidence}</p>
-                        )}
-                        {p.nextCheck && (
-                          <p className={s.sub}>Next check: {p.nextCheck}</p>
-                        )}
-                      </div>
-                    ))}
-                  {!doc.problems.some((p) => p.outcomeId === o.id) && (
-                    <p className={s.sub}>No problems recorded.</p>
-                  )}
-                </div>
-                <div className={s.details}>
-                  <h3>Bets</h3>
-                  {doc.bets
-                    .filter((b) => b.outcomeId === o.id)
-                    .map((b) => (
-                      <div className={s.overviewRow} key={b.id}>
-                        <div className={s.row}>
-                          <strong>{b.title || "Untitled bet"}</strong>
-                          <div className={s.buttons}>
-                            <span className={s.badge}>
-                              {statusLabels[b.status]}
-                            </span>
-                            <Approval value={b.approval} />
-                          </div>
-                        </div>
-                        {b.hypothesis && (
-                          <p className={s.readText}>{b.hypothesis}</p>
-                        )}
-                        {b.successSignal && (
-                          <p className={s.sub}>
-                            Success signal: {b.successSignal}
-                          </p>
-                        )}
-                        <p className={s.sub}>
-                          {b.targetDate
-                            ? `Delivery ${b.targetDate}`
-                            : "Unscheduled"}
-                          {b.reviewDate ? ` · Review ${b.reviewDate}` : ""}
-                          {b.owner ? ` · ${b.owner}` : ""}
-                        </p>
-                        {(b.aiScope || b.humanDecision || b.findings) && (
-                          <details className={s.details}>
-                            <summary>Execution and evidence</summary>
-                            {b.aiScope && (
-                              <p className={s.readText}>
-                                <strong>AI scope:</strong> {b.aiScope}
-                              </p>
-                            )}
-                            {b.humanDecision && (
-                              <p className={s.readText}>
-                                <strong>Human decision:</strong>{" "}
-                                {b.humanDecision}
-                              </p>
-                            )}
-                            {b.findings && (
-                              <p className={s.readText}>
-                                <strong>Findings:</strong> {b.findings}
-                              </p>
-                            )}
-                          </details>
-                        )}
-                      </div>
-                    ))}
-                  {!doc.bets.some((b) => b.outcomeId === o.id) && (
-                    <p className={s.sub}>No bets yet.</p>
-                  )}
-                </div>
-              </article>
+                  {
+                    strategy: "Planning · Founder decisions",
+                    overview: "Roadmap",
+                    timeline: "Weekly execution",
+                    method: "How it works",
+                  }[m]
+                }
+              </button>
             ))}
-          </section>
+        </nav>
+        {notice && (
+          <div role="status" className={s.notice}>
+            {notice}
+          </div>
         )}
-        {mode === "strategy" && (
-          <section className={s.section}>
-            <div className={s.sectionhead}>
-              <div>
-                <h2>Outcomes</h2>
-                <p>
-                  Start with a measurable change in customer or business
-                  behavior, not a feature list.
-                </p>
-              </div>
-              {!readonly && (
+        {mode === "strategy" && !readonly && (
+          <>
+            <section className={s.section}>
+              <div className={s.sectionhead}>
+                <div>
+                  <span className={s.mono}>01 / Company goals</span>
+                  <h2>Work backwards from growth.</h2>
+                  <p>
+                    Use your existing OKRs, EOS rocks, or another framework.
+                    Make them revenue- or customer-related, with a target and
+                    time horizon.
+                  </p>
+                </div>
                 <Btn
                   primary
-                  disabled={doc.outcomes.length >= 25}
-                  onClick={addOutcome}
+                  disabled={doc.goals.length >= 15}
+                  onClick={addGoal}
                 >
-                  + Outcome
+                  + Goal
                 </Btn>
-              )}
-            </div>
-            {!doc.outcomes.length && (
-              <div className={s.empty}>
-                <p>
-                  No outcomes yet. Define one important change you want to see.
-                </p>
-                {!readonly && (
-                  <Btn primary onClick={addOutcome}>
-                    Add first outcome
-                  </Btn>
-                )}
               </div>
-            )}
-            {doc.outcomes.map((o, index) => (
-              <article key={o.id} className={s.card}>
-                <div className={s.cardTop}>
+              {!doc.goals.length && (
+                <div className={s.empty}>
+                  What must the business achieve? Add the first company goal
+                  before deciding what to build.
+                </div>
+              )}
+              {doc.goals.map((g, i) => (
+                <article className={s.card} key={g.id}>
                   <div className={s.row}>
-                    <div className={s.buttons}>
-                      <span className={s.mono}>
-                        Outcome {String(index + 1).padStart(2, "0")}
-                      </span>
-                      <Approval value={o.approval} />
-                    </div>
-                    {!readonly && (
-                      <Btn
-                        danger
-                        onClick={() => {
-                          if (
-                            confirm(
-                              "Remove this outcome and all of its problems and bets? Ideas will become unassigned.",
-                            )
+                    <span className={s.mono}>
+                      Goal {String(i + 1).padStart(2, "0")}
+                    </span>
+                    <Btn
+                      danger
+                      onClick={() => {
+                        if (
+                          confirm(
+                            "Remove this goal and its drivers? Features return to the decision list.",
                           )
-                            change((d) => removeOutcome(d, o.id));
-                        }}
-                      >
-                        Remove
-                      </Btn>
-                    )}
+                        )
+                          change((d) => removeGoal(d, g.id));
+                      }}
+                    >
+                      Remove goal
+                    </Btn>
                   </div>
-                  <h3>{o.title || "Untitled outcome"}</h3>
-                </div>
-                <div className={s.stack}>
-                  <Field
-                    label="Outcome name"
-                    value={o.title}
-                    onChange={(v) => updOutcome(o.id, { title: v })}
-                    readonly={readonly}
-                    placeholder="What do we want more or less of?"
-                  />
-                  <Field
-                    label="What should change?"
-                    value={o.description}
-                    onChange={(v) => updOutcome(o.id, { description: v })}
-                    readonly={readonly}
-                    area
-                    max={3000}
-                  />
-                  <div className={s.grid3}>
+                  <div className={s.stack}>
                     <Field
-                      label="Success metric"
-                      value={o.metric}
-                      onChange={(v) => updOutcome(o.id, { metric: v })}
-                      readonly={readonly}
+                      label="Company goal"
+                      value={g.title}
+                      onChange={(v) => upGoal(g.id, { title: v })}
+                      placeholder="Reach $1M in annual recurring revenue"
                     />
-                    <Field
-                      label="Baseline (include counts)"
-                      value={o.baseline}
-                      onChange={(v) => updOutcome(o.id, { baseline: v })}
-                      readonly={readonly}
-                    />
-                    <Field
-                      label="Target"
-                      value={o.target}
-                      onChange={(v) => updOutcome(o.id, { target: v })}
-                      readonly={readonly}
-                    />
-                  </div>
-                  <Select
-                    label="Approval"
-                    value={o.approval}
-                    options={[
-                      { value: "draft", label: "Draft proposal" },
-                      { value: "approved", label: "Approved by a human" },
-                    ]}
-                    onChange={(v) =>
-                      updOutcome(o.id, { approval: v as Outcome["approval"] })
-                    }
-                    readonly={readonly}
-                  />
-                </div>
-                <div className={s.details}>
-                  <div className={s.row}>
-                    <div>
-                      <h3>Problems to investigate</h3>
-                      <p className={s.sub}>
-                        Identify the barrier before committing to a solution.
-                      </p>
+                    <div className={s.grid3}>
+                      <Select
+                        label="Framework"
+                        value={g.framework}
+                        options={["OKR", "EOS", "Other"].map((v) => ({
+                          value: v,
+                          label: v,
+                        }))}
+                        onChange={(v) =>
+                          upGoal(g.id, { framework: v as Goal["framework"] })
+                        }
+                      />
+                      <Select
+                        label="Goal type"
+                        value={g.kind}
+                        options={[
+                          { value: "revenue", label: "Revenue" },
+                          { value: "customers", label: "Customers" },
+                        ]}
+                        onChange={(v) =>
+                          upGoal(g.id, { kind: v as Goal["kind"] })
+                        }
+                      />
+                      <Field
+                        label="Goal deadline"
+                        type="date"
+                        value={g.deadline}
+                        onChange={(v) => upGoal(g.id, { deadline: v })}
+                      />
                     </div>
-                    {!readonly && (
-                      <Btn
-                        disabled={doc.problems.length >= 75}
-                        onClick={() => addProblem(o.id)}
-                      >
-                        + Problem
-                      </Btn>
+                    <div className={s.grid3}>
+                      <Field
+                        label="Goal metric / unit"
+                        value={g.metric}
+                        onChange={(v) => upGoal(g.id, { metric: v })}
+                        placeholder="ARR ($), paid customers…"
+                      />
+                      <Field
+                        label="Baseline or forecast without new bets"
+                        value={g.baseline}
+                        onChange={(v) => upGoal(g.id, { baseline: v })}
+                        placeholder="720000"
+                      />
+                      <Field
+                        label="Target (same metric)"
+                        value={g.target}
+                        onChange={(v) => upGoal(g.id, { target: v })}
+                        placeholder="1000000"
+                      />
+                    </div>
+                    {g.kind === "revenue" && (
+                      <Field
+                        label="Revenue per additional customer in same period (optional)"
+                        value={g.revenuePerCustomer}
+                        onChange={(v) =>
+                          upGoal(g.id, { revenuePerCustomer: v })
+                        }
+                        placeholder="120"
+                      />
                     )}
+                    <GoalMath goal={g} />
+                    <details className={s.details}>
+                      <summary>Show your revenue / customer math</summary>
+                      <Field
+                        label="Baseline assumptions and why the goal matters"
+                        value={g.why}
+                        onChange={(v) => upGoal(g.id, { why: v })}
+                        area
+                        max={3000}
+                        placeholder="Explain the forecast, customer mix, and revenue relationship."
+                      />
+                    </details>
                   </div>
-                  {doc.problems
-                    .filter((p) => p.outcomeId === o.id)
-                    .map((p) => (
-                      <article className={s.nested} key={p.id}>
-                        <div className={s.row}>
-                          <span className={s.mono}>Problem</span>
-                          {!readonly && (
+                  <div className={s.details}>
+                    <div className={s.row}>
+                      <div>
+                        <span className={s.mono}>02 / Drivers</span>
+                        <h3>What must move to get there?</h3>
+                        <p className={s.sub}>
+                          Examples: new paid customers, conversion or retention.
+                          Use a business metric, not a feature.
+                        </p>
+                      </div>
+                      <Btn
+                        disabled={doc.outcomes.length >= 40}
+                        onClick={() => addDriver(g.id)}
+                      >
+                        + Driver
+                      </Btn>
+                    </div>
+                    {doc.outcomes
+                      .filter((d) => d.goalId === g.id)
+                      .map((d) => (
+                        <article key={d.id} className={s.nested}>
+                          <div className={s.row}>
+                            <span className={s.mono}>Driver</span>
                             <Btn
                               danger
                               onClick={() => {
                                 if (
                                   confirm(
-                                    "Remove this problem? Its bets will remain under the outcome.",
+                                    "Remove this driver? Its features return to the decision list.",
                                   )
                                 )
-                                  change((d) => removeProblem(d, p.id));
+                                  change((v) => removeOutcome(v, d.id));
                               }}
                             >
                               Remove
                             </Btn>
-                          )}
-                        </div>
-                        <div className={s.stack}>
-                          <Field
-                            label="What is getting in the way?"
-                            value={p.title}
-                            onChange={(v) => updProblem(p.id, { title: v })}
-                            readonly={readonly}
-                          />
-                          <div className={s.grid2}>
-                            <Field
-                              label="What do we know?"
-                              area
-                              max={3000}
-                              value={p.context}
-                              onChange={(v) => updProblem(p.id, { context: v })}
-                              readonly={readonly}
-                            />
-                            <Field
-                              label="Evidence and investigation findings"
-                              area
-                              max={3000}
-                              value={p.evidence}
-                              onChange={(v) =>
-                                updProblem(p.id, { evidence: v })
-                              }
-                              readonly={readonly}
-                            />
                           </div>
-                          <div className={s.grid2}>
-                            <Select
-                              label="Problem status"
-                              value={p.status}
-                              options={[
-                                "open",
-                                "investigating",
-                                "waiting",
-                                "resolved",
-                                "parked",
-                              ].map((v) => ({
-                                value: v,
-                                label:
-                                  v === "waiting"
-                                    ? "Waiting for evidence"
-                                    : v[0].toUpperCase() + v.slice(1),
-                              }))}
-                              onChange={(v) =>
-                                updProblem(p.id, {
-                                  status: v as Problem["status"],
-                                })
-                              }
-                              readonly={readonly}
+                          <div className={s.stack}>
+                            <Field
+                              label="Driver name"
+                              value={d.title}
+                              onChange={(v) => upDriver(d.id, { title: v })}
+                              placeholder="Acquire more new paying customers"
                             />
                             <Field
-                              label="Next useful check"
-                              type="date"
-                              value={p.nextCheck}
-                              onChange={(v) =>
-                                updProblem(p.id, { nextCheck: v })
-                              }
-                              readonly={readonly}
+                              label="Metric that must move"
+                              value={d.metric}
+                              onChange={(v) => upDriver(d.id, { metric: v })}
+                              placeholder="New paid customers still active at year-end"
                             />
-                          </div>
-                          {!readonly && (
-                            <div>
-                              <Btn
-                                disabled={doc.bets.length >= 100}
-                                onClick={() => addBet(o.id, p.id)}
-                              >
-                                Propose bet for this problem
-                              </Btn>
+                            <div className={s.grid3}>
+                              <Field
+                                label="Baseline forecast"
+                                value={d.baseline}
+                                onChange={(v) =>
+                                  upDriver(d.id, { baseline: v })
+                                }
+                              />
+                              <Field
+                                label="Target"
+                                value={d.target}
+                                onChange={(v) => upDriver(d.id, { target: v })}
+                              />
+                              <Field
+                                label="Impact unit"
+                                value={d.unit}
+                                onChange={(v) => upDriver(d.id, { unit: v })}
+                                placeholder="customers, percentage points"
+                              />
                             </div>
-                          )}
-                        </div>
-                      </article>
-                    ))}
-                </div>
-                <div className={s.details}>
-                  <div className={s.row}>
-                    <div>
-                      <h3>Bets</h3>
-                      <p className={s.sub}>
-                        Hypotheses with evidence, not an inventory of
-                        engineering tasks.
-                      </p>
-                    </div>
-                    {!readonly && (
-                      <Btn
-                        disabled={doc.bets.length >= 100}
-                        onClick={() => addBet(o.id)}
-                      >
-                        + Bet
-                      </Btn>
-                    )}
+                            <div className={s.grid2}>
+                              <Select
+                                label="Desired direction"
+                                value={d.direction}
+                                options={[
+                                  { value: "increase", label: "Increase" },
+                                  {
+                                    value: "decrease",
+                                    label: "Decrease / reduce",
+                                  },
+                                ]}
+                                onChange={(v) =>
+                                  upDriver(d.id, {
+                                    direction: v as Outcome["direction"],
+                                  })
+                                }
+                              />
+                              <Field
+                                label={`Goal metric value per unit (optional)`}
+                                value={d.valuePerUnit}
+                                onChange={(v) =>
+                                  upDriver(d.id, { valuePerUnit: v })
+                                }
+                                placeholder="e.g. 120 ARR dollars per customer"
+                              />
+                            </div>
+                            {driverNeed(d) !== null && (
+                              <p className={s.sub}>
+                                Movement needed: {formatNumber(driverNeed(d)!)}{" "}
+                                {d.unit || "units"} in the desired direction.
+                                {numberValue(d.valuePerUnit)! > 0 &&
+                                driverNeed(d)! > 0
+                                  ? ` Implied contribution: ${goalAmount(g, driverNeed(d)! * numberValue(d.valuePerUnit)!)}. `
+                                  : ""}
+                                {goalGap(g)! > 0 &&
+                                numberValue(d.valuePerUnit)! > 0
+                                  ? ` If this driver alone closed the gap, it would need ${formatNumber(Math.ceil(goalGap(g)! / numberValue(d.valuePerUnit)!))} incremental ${d.unit || "units"}.`
+                                  : ""}{" "}
+                                Use consistent periods.
+                              </p>
+                            )}
+                            <details className={s.details}>
+                              <summary>
+                                Assumptions / supporting evidence
+                              </summary>
+                              <Field
+                                label="How does one unit of this driver contribute to the goal?"
+                                value={d.mathNote}
+                                onChange={(v) =>
+                                  upDriver(d.id, { mathNote: v })
+                                }
+                                area
+                                max={3000}
+                              />
+                              <Field
+                                label="Optional problem / evidence notes"
+                                value={d.description}
+                                onChange={(v) =>
+                                  upDriver(d.id, { description: v })
+                                }
+                                area
+                                max={3000}
+                              />
+                            </details>
+                          </div>
+                        </article>
+                      ))}
                   </div>
-                  {doc.bets.filter((b) => b.outcomeId === o.id).map(betEditor)}
-                  {!doc.bets.some((b) => b.outcomeId === o.id) && (
-                    <p className={s.sub}>
-                      No bets yet. Investigation can come first.
-                    </p>
-                  )}
+                </article>
+              ))}
+            </section>
+            <section className={s.section}>
+              <div className={s.sectionhead}>
+                <div>
+                  <span className={s.mono}>03 / Feature decisions</span>
+                  <h2>What actually moves the goal?</h2>
+                  <p>
+                    Go idea by idea. Keep only features with a credible driver,
+                    an estimated lift and a way to test it. Cut anything that
+                    cannot be linked to growth.
+                  </p>
                 </div>
+                <Btn primary disabled={doc.bets.length >= 150} onClick={addBet}>
+                  + Feature
+                </Btn>
+              </div>
+              <details className={s.details}>
+                <summary>Paste a list of product ideas to evaluate</summary>
+                <label className={s.field}>
+                  One feature per line
+                  <textarea
+                    className={s.text}
+                    rows={5}
+                    value={bulk}
+                    onChange={(e) => setBulk(e.target.value)}
+                    placeholder={
+                      "Share connection insights\nImprove onboarding\nRedesign badge animation"
+                    }
+                  />
+                </label>
+                <Btn
+                  disabled={!bulk.trim() || doc.bets.length >= 150}
+                  onClick={bulkAdd}
+                >
+                  Add to decision list
+                </Btn>
+              </details>
+              {doc.ideas.length > 0 && (
+                <div className={s.notice}>
+                  This draft contains {doc.ideas.length} older inbox ideas. Move
+                  them into feature decisions to evaluate them on the same
+                  basis.
+                  <Btn
+                    onClick={() =>
+                      change((v) => ({
+                        ...v,
+                        bets: [
+                          ...v.bets,
+                          ...v.ideas.map((i) => ({
+                            ...makeBet(i.id, i.outcomeId),
+                            title: i.title,
+                            hypothesis: i.notes,
+                          })),
+                        ],
+                        ideas: [],
+                      }))
+                    }
+                  >
+                    Move ideas to decisions
+                  </Btn>
+                </div>
+              )}
+              <div className={s.buttons}>
+                {(["all", "candidate", "kept", "cut"] as const).map((v) => (
+                  <button
+                    className={`${s.tab} ${filter === v ? s.selected : ""}`}
+                    type="button"
+                    key={v}
+                    onClick={() => setFilter(v)}
+                    aria-pressed={filter === v}
+                  >
+                    {
+                      {
+                        all: `All (${doc.bets.length})`,
+                        candidate: `To decide (${pending.length})`,
+                        kept: `Kept (${kept.length})`,
+                        cut: `Cut (${cuts.length})`,
+                      }[v]
+                    }
+                  </button>
+                ))}
+              </div>
+              {(filter === "all"
+                ? doc.bets
+                : filter === "candidate"
+                  ? pending
+                  : filter === "kept"
+                    ? kept
+                    : cuts
+              ).map(featureRow)}
+              {!doc.bets.length && (
+                <div className={s.empty}>
+                  Start with your whole feature list, then make the decision one
+                  by one.
+                </div>
+              )}
+            </section>
+          </>
+        )}
+        {mode === "overview" && (
+          <section className={s.section}>
+            <div className={s.sectionhead}>
+              <div>
+                <span className={s.mono}>Shareable roadmap</span>
+                <h2>Stable goals. Dynamic bets.</h2>
+                <p>
+                  Only deliberate, credible feature bets appear here. Estimates
+                  are separate hypotheses, not additive forecasts.
+                </p>
+              </div>
+              {!readonly && (
+                <Btn primary onClick={() => setMode("strategy")}>
+                  Edit planning
+                </Btn>
+              )}
+            </div>
+            {!doc.goals.length && (
+              <div className={s.empty}>Add a company goal in Planning.</div>
+            )}
+            {doc.goals.map((g) => (
+              <article key={g.id} className={s.card}>
+                <div className={s.mono}>
+                  {g.framework} · {g.deadline || "No deadline"}
+                </div>
+                <h3 className={s.overviewTitle}>
+                  {g.title || "Untitled goal"}
+                </h3>
+                <div className={s.metrics}>
+                  {[
+                    ["Measure", g.metric],
+                    [
+                      "Baseline forecast",
+                      numberValue(g.baseline) !== null
+                        ? goalAmount(g, numberValue(g.baseline)!)
+                        : g.baseline,
+                    ],
+                    [
+                      "Target",
+                      numberValue(g.target) !== null
+                        ? goalAmount(g, numberValue(g.target)!)
+                        : g.target,
+                    ],
+                  ].map(([l, v]) => (
+                    <div key={l}>
+                      <span className={s.mono}>{l}</span>
+                      <p>{v || "Not set"}</p>
+                    </div>
+                  ))}
+                </div>
+                <GoalMath goal={g} />
+                {g.why && <p className={s.readText}>{g.why}</p>}
+                {doc.outcomes
+                  .filter((d) => d.goalId === g.id)
+                  .map((d) => (
+                    <div className={s.details} key={d.id}>
+                      <div className={s.mono}>Business driver</div>
+                      <h3>{d.title || "Untitled driver"}</h3>
+                      <p className={s.sub}>
+                        {d.metric} · {d.baseline || "Not set"} →{" "}
+                        {d.target || "Not set"} {d.unit}
+                      </p>
+                      {kept
+                        .filter((b) => b.outcomeId === d.id)
+                        .map((b) => (
+                          <div className={s.overviewRow} key={b.id}>
+                            <div className={s.row}>
+                              <strong>{b.title}</strong>
+                              <span className={s.badge}>
+                                {statusLabels[b.status]} · {b.confidence}{" "}
+                                confidence
+                              </span>
+                            </div>
+                            <p className={s.readText}>{b.hypothesis}</p>
+                            <div className={s.estimate}>
+                              {liftLabel(doc, b)} · {displayImpact(doc, b)}
+                            </div>
+                            <p className={s.sub}>
+                              {b.targetDate
+                                ? `Week of ${b.targetDate}`
+                                : "Week not assigned"}{" "}
+                              · {b.successSignal}
+                            </p>
+                          </div>
+                        ))}
+                      {!kept.some((b) => b.outcomeId === d.id) && (
+                        <p className={s.sub}>No selected feature bets yet.</p>
+                      )}
+                    </div>
+                  ))}
               </article>
             ))}
+            <p className={s.sub}>
+              The goal horizon is stable. The selected work can change every
+              week as we learn.
+            </p>
           </section>
         )}
         {mode === "timeline" && (
           <section className={s.section}>
-            <h2>What’s coming, and when</h2>
-            <p className={s.sub}>
-              Delivery targets are optional and separate from evidence review
-              dates. Parked and complete bets are excluded from the upcoming
-              timeline.
-            </p>
-            {Object.entries(timeline.groups).map(([month, bets]) => (
-              <div key={month} className={s.month}>
-                <div className={s.mono}>
-                  {new Date(`${month}-01T12:00:00`).toLocaleDateString(
-                    "en-US",
-                    { month: "long", year: "numeric" },
-                  )}
-                </div>
-                <div>
-                  {bets.map((b) => (
-                    <div className={s.timelineItem} key={b.id}>
-                      <strong>{b.title || "Untitled bet"}</strong>
-                      <p className={s.sub}>
-                        {b.targetDate} · {statusLabels[b.status]} · {b.approval}{" "}
-                        ·{" "}
-                        {doc.outcomes.find((o) => o.id === b.outcomeId)
-                          ?.title || "Untitled outcome"}
-                        {b.reviewDate ? ` · Review ${b.reviewDate}` : ""}
-                      </p>
-                      {!readonly && (
-                        <Field
-                          label="Delivery target"
-                          type="date"
-                          value={b.targetDate}
-                          onChange={(v) => updBet(b.id, { targetDate: v })}
-                        />
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ))}
-            <div className={s.month}>
-              <div className={s.mono}>Unscheduled</div>
+            <div className={s.sectionhead}>
               <div>
-                {timeline.unscheduled.length ? (
-                  timeline.unscheduled.map((b) => (
-                    <div className={s.timelineItem} key={b.id}>
-                      <strong>{b.title || "Untitled bet"}</strong>
-                      <p className={s.sub}>
-                        {statusLabels[b.status]} · {b.approval} ·{" "}
-                        {doc.outcomes.find((o) => o.id === b.outcomeId)
-                          ?.title || "Untitled outcome"}
-                      </p>
-                      {!readonly && (
-                        <Field
-                          label="Delivery target"
-                          type="date"
-                          value={b.targetDate}
-                          onChange={(v) => updBet(b.id, { targetDate: v })}
-                        />
-                      )}
-                    </div>
-                  ))
-                ) : (
-                  <p className={s.sub}>Nothing waiting for a delivery date.</p>
+                <span className={s.mono}>Weekly execution</span>
+                <h2>What should agents do this week?</h2>
+                <p>
+                  Assign a week to selected bets only. Export the current
+                  execution brief instead of committing to a feature calendar
+                  for the year.
+                </p>
+              </div>
+            </div>
+            <div className={s.row}>
+              <Field
+                label="Execution week (Monday)"
+                type="date"
+                value={week}
+                onChange={(v) => {
+                  if (v) setWeek(weekOf(new Date(v + "T12:00:00")));
+                }}
+              />
+              <div className={s.buttons}>
+                <Btn onClick={() => setWeek(weekOf())}>This week</Btn>
+                <Btn onClick={() => setWeek(nextWeek())}>Next week</Btn>
+                {!readonly && (
+                  <>
+                    <Btn
+                      primary
+                      disabled={!weekly.length}
+                      onClick={() => void copyAgent()}
+                    >
+                      Copy agent brief
+                    </Btn>
+                    <Btn disabled={!weekly.length} onClick={exportAgent}>
+                      Download agent brief
+                    </Btn>
+                  </>
                 )}
               </div>
             </div>
-          </section>
-        )}
-        {mode === "ideas" && (
-          <section className={s.section}>
-            <div className={s.sectionhead}>
-              <div>
-                <h2>Idea inbox</h2>
-                <p>
-                  Capture freely. An idea is not a commitment. Connect it to an
-                  outcome before turning it into a bet.
-                </p>
-              </div>
-              {!readonly && (
-                <Btn
-                  primary
-                  disabled={doc.ideas.length >= 100}
-                  onClick={() =>
-                    change((d) => ({
-                      ...d,
-                      ideas: [...d.ideas, makeIdea(crypto.randomUUID())],
-                    }))
-                  }
-                >
-                  + Idea
-                </Btn>
-              )}
-            </div>
-            {doc.ideas.map((i) => (
-              <article className={s.card} key={i.id}>
+            {weekly.map((b) => (
+              <article key={b.id} className={s.card}>
                 <div className={s.row}>
-                  <span className={s.mono}>Idea</span>
-                  {!readonly && (
-                    <Btn
-                      danger
-                      onClick={() => {
-                        if (confirm("Remove this idea?"))
-                          change((d) => ({
-                            ...d,
-                            ideas: d.ideas.filter((x) => x.id !== i.id),
-                          }));
-                      }}
-                    >
-                      Remove
-                    </Btn>
-                  )}
+                  <span className={s.badge}>{statusLabels[b.status]}</span>
+                  <span className={s.mono}>{getGoal(doc, b)?.title}</span>
                 </div>
-                <div className={s.stack}>
-                  <Field
-                    label="Idea"
-                    value={i.title}
-                    onChange={(v) => updIdea(i.id, { title: v })}
-                    readonly={readonly}
-                  />
-                  <Field
-                    label="Notes"
-                    area
-                    max={3000}
-                    value={i.notes}
-                    onChange={(v) => updIdea(i.id, { notes: v })}
-                    readonly={readonly}
-                  />
-                  <Select
-                    label="Related outcome"
-                    value={i.outcomeId}
-                    options={[
-                      { value: "", label: "Unassigned" },
-                      ...doc.outcomes.map((o) => ({
-                        value: o.id,
-                        label: o.title || "Untitled outcome",
-                      })),
-                    ]}
-                    onChange={(v) => updIdea(i.id, { outcomeId: v })}
-                    readonly={readonly}
-                  />
-                  {!readonly && (
-                    <div>
-                      <Btn
-                        disabled={!i.outcomeId || doc.bets.length >= 100}
-                        onClick={() => promote(i)}
-                      >
-                        Promote to draft bet
+                <h3 className={s.overviewTitle}>{b.title}</h3>
+                <p className={s.sub}>
+                  {getDriver(doc, b)?.title} · {liftLabel(doc, b)} ·{" "}
+                  {displayImpact(doc, b)}
+                </p>
+                <p className={s.readText}>{b.successSignal}</p>
+                {!readonly && (
+                  <div className={s.stack}>
+                    <div className={s.grid2}>
+                      <Field
+                        label="Assigned agent / owner"
+                        value={b.owner}
+                        onChange={(v) => upBet(b.id, { owner: v })}
+                      />
+                      <Field
+                        label="Evidence review date"
+                        type="date"
+                        value={b.reviewDate}
+                        onChange={(v) => upBet(b.id, { reviewDate: v })}
+                      />
+                    </div>
+                    <Field
+                      label="Agent execution scope"
+                      area
+                      max={3000}
+                      value={b.aiScope}
+                      onChange={(v) => upBet(b.id, { aiScope: v })}
+                    />
+                    <Field
+                      label="Human review boundaries"
+                      area
+                      max={3000}
+                      value={b.humanDecision}
+                      onChange={(v) => upBet(b.id, { humanDecision: v })}
+                    />
+                    <Field
+                      label="Findings / next decision"
+                      area
+                      max={3000}
+                      value={b.findings}
+                      onChange={(v) => upBet(b.id, { findings: v })}
+                    />
+                    <div className={s.buttons}>
+                      <Btn onClick={() => upBet(b.id, { targetDate: "" })}>
+                        Unassign week
+                      </Btn>
+                      <Btn onClick={() => upBet(b.id, { status: "complete" })}>
+                        Mark complete
                       </Btn>
                     </div>
-                  )}
-                </div>
+                  </div>
+                )}
               </article>
             ))}
-            {doc.ideas.length === 0 && (
+            {!weekly.length && (
               <div className={s.empty}>
-                No ideas waiting. Capture thoughts without having to commit to
-                them.
+                No selected bets scheduled for this week.
               </div>
             )}
+            {!readonly && (
+              <div className={s.details}>
+                <h3>Selected bets waiting for a week</h3>
+                {unscheduled.map((b) => (
+                  <div className={s.overviewRow} key={b.id}>
+                    <div className={s.row}>
+                      <strong>{b.title}</strong>
+                      <Btn onClick={() => upBet(b.id, { targetDate: week })}>
+                        Assign to this week
+                      </Btn>
+                    </div>
+                    <p className={s.sub}>
+                      {liftLabel(doc, b)} · {displayImpact(doc, b)}
+                    </p>
+                  </div>
+                ))}
+                {!unscheduled.length && (
+                  <p className={s.sub}>Nothing waiting for a week.</p>
+                )}
+              </div>
+            )}
+            <div className={s.details}>
+              <h3>Other planned weeks</h3>
+              {Object.entries(timelineGroups(doc).groups)
+                .filter(([date]) => date !== week)
+                .map(([date, bets]) => (
+                  <div className={s.month} key={date}>
+                    <div className={s.mono}>Week of {date}</div>
+                    <div>
+                      {bets.map((b) => (
+                        <div className={s.timelineItem} key={b.id}>
+                          {b.title} · {statusLabels[b.status]}
+                        </div>
+                      ))}
+                      <Btn onClick={() => setWeek(date)}>Open week</Btn>
+                    </div>
+                  </div>
+                ))}
+            </div>
           </section>
         )}
         {mode === "method" && (
           <section className={s.section}>
-            <h2>A roadmap for a post-AI world.</h2>
+            <h2>A roadmap for an agentic startup.</h2>
             <p className={s.lede}>
-              The constraint isn't simply how many people can build. It is
-              identifying the right problem, making a defensible product
-              decision, and collecting enough evidence to know whether it
-              worked.
+              A company goal can be annual. The work we choose to pursue should
+              be much more dynamic.
             </p>
             <div className={s.guide}>
               {[
                 [
                   "01",
-                  "Define an outcome",
-                  "What behavior do we want to change? Establish a baseline, measure and target before choosing features.",
+                  "Choose a business goal",
+                  "Use OKRs, EOS or your own system. Choose a revenue or customer metric and a clear target.",
                 ],
                 [
                   "02",
-                  "Investigate problems",
-                  "Name what is in the way. Gather actual evidence and pick the earliest useful time for another check.",
+                  "Do the math backwards",
+                  "Identify the acquisition, conversion, retention or monetization drivers that must move. Enter the baseline and target in consistent units.",
                 ],
                 [
                   "03",
-                  "Make a bet",
-                  "Write a hypothesis, evidence of success and the conditions that would make you stop or change course.",
+                  "Challenge every idea",
+                  "Which driver moves? How much? Why? How confident are you? If a credible answer does not exist, cut the feature.",
                 ],
                 [
                   "04",
-                  "Plan for AI execution",
-                  "Consider outcome potential, work AI can complete (including research, code, instrumentation and testing), and dependencies on human judgment or new content.",
+                  "Select weekly bets",
+                  "Keep only the most promising choices. Replan the execution work every week, not the company goal.",
                 ],
                 [
                   "05",
-                  "Approve deliberately",
-                  "AI suggestions are drafts. Humans decide which bets to pursue. Active and Testing are not synonymous with Approved.",
+                  "Give agents actionable work",
+                  "Record the expected behavior, success signal, execution scope, and remaining human decisions. Export the weekly brief to the tools your team uses.",
                 ],
                 [
                   "06",
-                  "Learn and revise",
-                  "Delivery targets are not promises. Review evidence, report counts and uncertainty, and avoid experiments that compete for the same small cohort.",
+                  "Measure and change direction",
+                  "Review evidence and confidence. Keep, test, cut or revise a bet. Do not add overlapping estimates together or mistake shipping for impact.",
                 ],
               ].map(([n, h, p]) => (
                 <article key={n}>
@@ -1614,11 +1929,10 @@ export default function RoadmapEditor() {
               ))}
             </div>
             <div className={s.notice}>
-              <strong>Keep the roadmap small.</strong> Tickets and builds are
-              execution under a bet. Capture ideas separately. A small team can
-              take on ambitious work without turning every plausible idea into
-              an active commitment. This tool records AI scope and human review;
-              it does not run AI jobs or push code.
+              Designed for startups where the biggest risk is building the wrong
+              thing. The tool prepares a handoff for agents; it does not
+              autonomously authorize external actions, production releases, or
+              spending.
             </div>
           </section>
         )}

@@ -25,6 +25,19 @@ const {
 assert(roadmapSchema.safeParse(blankRoadmap()).success);
 const example = exampleRoadmap();
 assert(roadmapSchema.safeParse(example).success);
+assert(example.title.includes("Swell"));
+assert(
+  example.context.includes("ALL metrics") &&
+    example.context.includes("invented"),
+);
+assert(
+  example.outcomes.every(
+    (o) =>
+      o.baseline.startsWith("ILLUSTRATIVE:") &&
+      o.target.startsWith("ILLUSTRATIVE:"),
+  ),
+);
+assert(example.problems.every((p) => p.evidence.startsWith("ILLUSTRATIVE:")));
 const outcome = makeOutcome(randomUUID()),
   problem = makeProblem(randomUUID(), outcome.id),
   bet = makeBet(randomUUID(), outcome.id, problem.id),

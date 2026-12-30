@@ -683,7 +683,8 @@
   }
 }
 @media print {
-  .printDoc .printBet {
-    break-inside: avoid !important;
+  .printDoc .printBet small {
+    display: block;
+    break-after: avoid;
   }
 }

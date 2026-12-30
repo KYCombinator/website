@@ -502,3 +502,33 @@
     border-bottom: 0;
   }
 }
+@media print {
+  body:has(.root) {
+    background: white !important;
+  }
+  .printDoc dl {
+    display: grid;
+    grid-template-columns: 1.25in minmax(0, 1fr);
+    column-gap: 10pt;
+    row-gap: 3pt;
+    margin: 6pt 0;
+  }
+  .printDoc dt,
+  .printDoc dd {
+    margin: 0;
+    padding: 0;
+  }
+  .printDoc article {
+    break-inside: avoid;
+  }
+  .printDoc .printHeader {
+    padding-bottom: 8pt;
+    margin-bottom: 9pt;
+  }
+  .printDoc h2 {
+    margin-top: 12pt;
+  }
+  .printDoc h3 {
+    margin-top: 8pt;
+  }
+}

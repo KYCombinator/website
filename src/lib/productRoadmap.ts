@@ -400,17 +400,25 @@ export function timelineGroups(doc: Roadmap) {
     (groups[b.targetDate] ??= []).push(b);
   return { groups, unscheduled: kept.filter((b) => !b.targetDate) };
 }
+// Match Harriet's Louisville operating week: Monday 4 a.m. US Eastern.
+// A single clock keeps living-copy reads, exports and browser selections in
+// agreement even when a server runs on UTC or a founder travels.
+const weekFormatter = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/New_York", year: "numeric", month: "2-digit",
+  day: "2-digit", hour: "2-digit", hourCycle: "h23",
+});
 export function weekOf(date = new Date()) {
-  const copy = new Date(date);
-  copy.setHours(12, 0, 0, 0);
-  const day = copy.getDay();
-  copy.setDate(copy.getDate() - ((day + 6) % 7));
-  return `${copy.getFullYear()}-${String(copy.getMonth() + 1).padStart(2, "0")}-${String(copy.getDate()).padStart(2, "0")}`;
+  const parts: Record<string, string> = {};
+  for (const part of weekFormatter.formatToParts(date)) parts[part.type] = part.value;
+  const day = new Date(Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day)));
+  if (Number(parts.hour) < 4) day.setUTCDate(day.getUTCDate() - 1);
+  day.setUTCDate(day.getUTCDate() - ((day.getUTCDay() + 6) % 7));
+  return day.toISOString().slice(0, 10);
 }
 export function nextWeek(date = new Date()) {
-  const d = new Date(date);
-  d.setDate(d.getDate() + 7);
-  return weekOf(d);
+  const next = new Date(weekOf(date) + "T00:00:00Z");
+  next.setUTCDate(next.getUTCDate() + 7);
+  return next.toISOString().slice(0, 10);
 }
 export function agentBrief(doc: Roadmap, week: string) {
   const bets = keptBets(doc).filter(

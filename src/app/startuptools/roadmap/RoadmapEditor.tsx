@@ -648,7 +648,13 @@ export default function RoadmapEditor() {
   const [bulk, setBulk] = useState(""),
     [notice, setNotice] = useState(""),
     [expandedFeature, setExpandedFeature] = useState<string | null>(null);
-  const week = weekOf();
+  const [week, setWeek] = useState(() => weekOf());
+  useEffect(() => {
+    const refresh = () => setWeek(weekOf());
+    const timer = setInterval(refresh, 30000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', refresh); };
+  }, []);
   useEffect(() => {
     if (mode === "timeline" && expandedFeature)
       document.getElementById("feature-decision-editor")?.scrollIntoView({ block: "start" });
@@ -721,7 +727,7 @@ export default function RoadmapEditor() {
       );
       return;
     }
-    upBet(b.id, { approval: "approved", status, targetDate: week, cutReason: "" });
+    upBet(b.id, { approval: "approved", status, targetDate: weekOf(), cutReason: "" });
     setExpandedFeature(null);
     setNotice("");
   }
@@ -746,6 +752,7 @@ export default function RoadmapEditor() {
     });
   }
   function exportAgent() {
+    if (week !== weekOf()) { setWeek(weekOf()); setNotice("A new week has started. Select current bets before exporting."); return; }
     const text = agentBrief(doc, week);
     const blob = new Blob([text], { type: "text/markdown;charset=utf-8" });
     const url = URL.createObjectURL(blob);
@@ -756,6 +763,7 @@ export default function RoadmapEditor() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   async function copyAgent() {
+    if (week !== weekOf()) { setWeek(weekOf()); setNotice("A new week has started. Select current bets before exporting."); return; }
     try {
       await navigator.clipboard.writeText(agentBrief(doc, week));
       setNotice("Agent execution brief copied.");
@@ -1620,7 +1628,7 @@ export default function RoadmapEditor() {
           <section className={s.section}>
             <div className={s.sectionhead}>
               <div>
-                <span className={s.mono}>Week of {week}</span>
+                <span className={s.mono}>Week of {week} · Eastern</span>
                 <h2>Goals stay. Bets change.</h2>
                 <p>Keep the work that can move a goal this week. Rank what may come next, without promised dates.</p>
               </div>

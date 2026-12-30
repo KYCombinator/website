@@ -62,6 +62,10 @@ assert(view.bets.every((b) => !b.aiScope && !b.humanDecision && !b.findings));
 assert(!JSON.stringify(view).includes("decorative badge"));
 assert(roadmapSchema.safeParse(view).success);
 const currentWeek = weekOf();
+assert.equal(weekOf(new Date('2027-01-04T08:59:59Z')), '2026-12-28');
+assert.equal(weekOf(new Date('2027-01-04T09:00:00Z')), '2027-01-04');
+assert.equal(weekOf(new Date('2027-06-07T07:59:59Z')), '2027-05-31');
+assert.equal(weekOf(new Date('2027-06-07T08:00:00Z')), '2027-06-07');
 const brief = agentBrief(example, currentWeek);
 assert(
   brief.includes("Make connection insights easier to share") &&

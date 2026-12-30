@@ -27,6 +27,14 @@ export default function StartupToolsPage() {
       />
 
       <section className="border-b border-[#16130f]">
+        <Container className="py-12">
+          <Eyebrow>KYX Field Manual · Free tool</Eyebrow>
+          <SerifHeading as="h2" className="mt-3 text-[38px] leading-none">Build what moves the business.</SerifHeading>
+          <p className="mt-3 max-w-[650px] text-[15px] leading-[1.6] text-[#4a443a]">Turn revenue and customer goals into deliberate feature bets and weekly agent-ready work. Save a living roadmap, share the selected bets, or export to PDF.</p>
+          <TextLink href="/startuptools/roadmap" className="mt-5 inline-block">Open the product roadmap tool</TextLink>
+        </Container>
+      </section>
+      <section className="border-b border-[#16130f]">
         <Container className="grid grid-cols-1 gap-6 py-16 sm:grid-cols-2 lg:py-[72px]">
           {tools.map((tool) => (
             <div

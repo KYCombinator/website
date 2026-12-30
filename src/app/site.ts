@@ -26,6 +26,7 @@ export const FOOTER_NAV: FooterLink[] = [
   { label: "Lougistics", href: "/lougistics" },
   { label: "HackKentucky", href: "https://www.hackkentucky.com", external: true },
   { label: "Blog", href: "https://kycombinator.beehiiv.com/", external: true },
+  { label: "Startup tools", href: "/startuptools" },
   { label: "Assets", href: "/assets" },
 ];
 

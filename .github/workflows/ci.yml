@@ -41,6 +41,7 @@ jobs:
       run: |
         npm ci
         npm run test:louies
+        npm run test:roadmap
         npx open-next build
 
     - name: Configure AWS credentials
